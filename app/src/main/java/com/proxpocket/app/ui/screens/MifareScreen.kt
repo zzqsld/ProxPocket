@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.proxpocket.app.Pm3ViewModel
 import com.proxpocket.app.pm3.DumpFile
+import com.proxpocket.app.pm3.MfcDump
 import com.proxpocket.app.ui.CardInfoHeader
 import com.proxpocket.app.ui.TerminalView
 import com.proxpocket.app.ui.ToolButton
@@ -119,6 +120,7 @@ private fun MfToolsTab(vm: Pm3ViewModel, busy: Boolean, targetUid: String?) {
     var restoreWithKey by remember { mutableStateOf(false) }
     var showRestorePicker by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<Pair<DumpFile, Boolean>?>(null) }
+    var pendingBccFix by remember { mutableStateOf<Triple<DumpFile, Boolean, String>?>(null) }
     var showUidDialog by remember { mutableStateOf(false) }
     var showCuidDialog by remember { mutableStateOf(false) }
     var showWipeConfirm by remember { mutableStateOf(false) }
@@ -327,12 +329,45 @@ private fun MfToolsTab(vm: Pm3ViewModel, busy: Boolean, targetUid: String?) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingRestore = null
-                    restoreToCard(vm, dump, useKeyAuth)
+                    val problem = bccProblem(dump)
+                    if (problem != null) {
+                        // BCC 校验不符：强制先修复才能写卡
+                        pendingBccFix = Triple(dump, useKeyAuth, problem)
+                    } else {
+                        pendingRestore = null
+                        restoreToCard(vm, dump, useKeyAuth)
+                    }
                 }) { Text("确认写入", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingRestore = null }) { Text("取消") }
+            },
+        )
+    }
+
+    // BCC 校验不符的 dump：默认修复 BCC 再写入，取消则不写
+    pendingBccFix?.let { (dump, useKeyAuth, problem) ->
+        AlertDialog(
+            onDismissRequest = { pendingBccFix = null; pendingRestore = null },
+            title = { Text("卡号 BCC 校验不符") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(problem)
+                    Text("BCC 写错的卡无法通过防冲突，读卡器认不到这张卡。将先修复 dump 文件里的 BCC 再写入。")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingBccFix = null
+                    pendingRestore = null
+                    if (fixBlock0Bcc(dump)) {
+                        vm.postNotice("[+] 已修复 dump 块 0 的卡号 BCC 并写回文件")
+                    }
+                    restoreToCard(vm, dump, useKeyAuth)
+                }) { Text("修复并写入", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingBccFix = null; pendingRestore = null }) { Text("取消写入") }
             },
         )
     }
@@ -562,6 +597,29 @@ private fun restoreToCard(vm: Pm3ViewModel, dump: DumpFile, useKeyAuth: Boolean)
         }
     }
     vm.exec(cmd)
+}
+
+/** 校验 dump 块 0 的卡号 BCC，不符时返回说明文本；无法解析或校验正常返回 null */
+private fun bccProblem(dump: DumpFile): String? {
+    val blocks = MfcDump.parse(dump.file) ?: return null
+    val b0 = blocks.firstOrNull { it.blockNumber == 0 } ?: return null
+    val info = MfcDump.checkBcc(b0.data) ?: return null
+    if (info.ok) return null
+    val uidHex = b0.data.copyOfRange(0, 4).joinToString("") { "%02X".format(it) }
+    return "dump 文件块 0 的卡号 $uidHex 与 BCC 校验不符：文件里是 %02X，按卡号算出应为 %02X。"
+        .format(info.actual, info.expected)
+}
+
+/** 把 dump 文件块 0 的 BCC 修复为按卡号算出的正确值并写回文件；无需修复或无法解析返回 false */
+private fun fixBlock0Bcc(dump: DumpFile): Boolean {
+    val blocks = MfcDump.parse(dump.file) ?: return false
+    val b0 = blocks.firstOrNull { it.blockNumber == 0 } ?: return false
+    val info = MfcDump.checkBcc(b0.data) ?: return false
+    if (info.ok) return false
+    b0.data[4] = info.expected.toByte()
+    val asEml = dump.file.extension.equals("eml", true)
+    dump.file.writeBytes(MfcDump.encode(blocks, asEml))
+    return true
 }
 
 /** 知一求全：输入已知密钥，自动破解其余密钥并读取整卡 */

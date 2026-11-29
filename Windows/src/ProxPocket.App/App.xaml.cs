@@ -574,6 +574,21 @@ public partial class App : Application
         var searchNone = CardParser.ParseHfSearch("[-] No known/supported 13.56 MHz tags found");
         Expect(log, "hf search 无卡", searchNone.Uid is null && searchNone.TypeGuess is null, $"{searchNone.Uid ?? "null"} / {searchNone.TypeGuess ?? "null"}");
 
+        // 块 0 卡号 BCC：4A^F4^22^AE = 0x32。写卡门禁靠这个判定。
+        var b0Ok = HexUtil.ToBytes("4AF422AE320004080000000000000000");
+        var b0Bad = HexUtil.ToBytes("4AF422AE000004080000000000000000");
+        var checkOk = MifareBlock0.Check(b0Ok);
+        var checkBad = MifareBlock0.Check(b0Bad);
+        Expect(log, "BCC 正确块 0 判定", checkOk is { Ok: true }, checkOk is null ? "null" : $"exp={checkOk.ExpectedBcc:X2} act={checkOk.ActualBcc:X2}");
+        Expect(log, "BCC 错误识别期望值", checkBad is { Ok: false } && checkBad.ExpectedBcc == 0x32 && checkBad.ActualBcc == 0x00 && checkBad.UidPart == "4AF422AE",
+            checkBad is null ? "null" : $"exp={checkBad.ExpectedBcc:X2} act={checkBad.ActualBcc:X2} uid={checkBad.UidPart}");
+        var b0Fixed = MifareBlock0.Fix(b0Bad);
+        Expect(log, "BCC 修复只改第 5 字节", b0Fixed[4] == 0x32 && b0Fixed[0] == 0x4A && b0Fixed[5] == 0x00 && HexUtil.ToHex(b0Fixed).Length == 32, HexUtil.ToHex(b0Fixed));
+        // 7 字节卡号级联：0x88^01^02^03 = 0x88。
+        var b0Ct = MifareBlock0.Check(HexUtil.ToBytes("88010203880004080000000000000000"));
+        Expect(log, "7 字节级联 BCC", b0Ct is { Ok: true, CascadeTag: true } && b0Ct.ExpectedBcc == 0x88, b0Ct is null ? "null" : $"exp={b0Ct.ExpectedBcc:X2} cascade={b0Ct.CascadeTag}");
+        Expect(log, "非法长度不挡写入", MifareBlock0.Check(HexUtil.ToBytes("4AF422AE")) is null, "not null");
+
         var keys = MifareKeyTableParser.Parse(" 004 | 019 | a0a1a2a3a4a5 | 1 | FFFFFFFFFFFF | 0 ");
         Expect(log, "密钥表解析", keys.Count == 1 && keys[0].Sector == 4 && keys[0].KeyA == "A0A1A2A3A4A5", $"count={keys.Count}");
 

@@ -1156,7 +1156,14 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.getOrElse { "!! exec error: ${it.message}" }
 
+    /** 界面层发一条提示（写日志 + 弹通知），用于屏幕里的本地操作反馈 */
+    fun postNotice(line: String) {
+        appendLog(line)
+        _notice.value = line
+    }
+
     private fun appendLog(line: String) {
+
         if (line.isBlank()) return
         val lines = line.split('\n')
         lines.forEach { Log.i(TAG, it) }

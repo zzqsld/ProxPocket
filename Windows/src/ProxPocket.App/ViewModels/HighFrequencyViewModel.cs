@@ -43,6 +43,8 @@ public sealed class HighFrequencyViewModel : PageViewModelBase
     /// <summary>会话级开关（不落盘）：勾选后本次运行不使用这张卡之前记录的历史密钥，重启软件后恢复。</summary>
     private bool _disableCardHistoryKeys;
     private string _liveStatus = "先点「读卡类型」识别卡片；解密点「一键解析」，知道至少一把密钥用「知一求全」。";
+    private bool _hasBlock0BccProblem;
+    private string _block0BccWarning = "";
 
     public HighFrequencyViewModel(Pm3Service service) : base(service)
     {
@@ -69,6 +71,7 @@ public sealed class HighFrequencyViewModel : PageViewModelBase
         WriteWholeCardCommand = new AsyncRelayCommand(() => WriteWholeCard());
         FormatCardCommand = new AsyncRelayCommand(() => FormatCard());
         SetUidCommand = new AsyncRelayCommand(() => SetUid());
+        FixBccCommand = new RelayCommand(_ => FixBlock0Bcc());
     }
 
     private static string ReadTiming(TimeSpan commandTime, TimeSpan? parseTime = null)
@@ -115,6 +118,9 @@ public sealed class HighFrequencyViewModel : PageViewModelBase
     public bool ForceWrite { get => _forceWrite; set => SetProperty(ref _forceWrite, value); }
     /// <summary>整卡写入时是否连块 0（卡号）一起写；只有 UID/CUID 克隆卡能写进，普通 M1 会跳过。</summary>
     public bool IncludeBlockZero { get => _includeBlockZero; set => SetProperty(ref _includeBlockZero, value); }
+    /// <summary>当前载入的 dump 块 0 卡号 BCC 校验不符（写卡前必须修复）。</summary>
+    public bool HasBlock0BccProblem { get => _hasBlock0BccProblem; set => SetProperty(ref _hasBlock0BccProblem, value); }
+    public string Block0BccWarning { get => _block0BccWarning; set => SetProperty(ref _block0BccWarning, value); }
     public MifareSectorRow? SelectedSector
     {
         get => _selectedSector;
@@ -157,6 +163,7 @@ public sealed class HighFrequencyViewModel : PageViewModelBase
     public AsyncRelayCommand WriteWholeCardCommand { get; }
     public AsyncRelayCommand FormatCardCommand { get; }
     public AsyncRelayCommand SetUidCommand { get; }
+    public RelayCommand FixBccCommand { get; }
 
     /// <summary>从拖拽/对话框导入 dump 文件到数据区。</summary>
     public void LoadDroppedFile(string path) => LoadFromPath(path);
@@ -658,6 +665,29 @@ public sealed class HighFrequencyViewModel : PageViewModelBase
             return;
         }
 
+        // 写块 0 前强制校验卡号 BCC：校验不符的卡写出来读卡器认不到。默认修复 BCC 再写，拒绝则取消写入。
+        if (IncludeBlockZero && !CheckBlock0Bcc())
+        {
+            if (App.IsHeadless)
+            {
+                FixBlock0Bcc();
+            }
+            else
+            {
+                var check = MifareBlock0.Check(dump.Blocks[0]);
+                var answer = MessageBox.Show(
+                    $"要写入的 dump 卡号与 BCC 校验不符：块 0 第 5 字节是 {check!.ActualBcc:X2}，按卡号 {check.UidPart} 算出应为 {check.ExpectedBcc:X2}。\n\n" +
+                    "BCC 写错的卡无法通过防冲突，读卡器认不到卡。\n\n选「是」：先修复 BCC 再写入（推荐）。\n选「否」：取消本次写入。",
+                    "卡号 BCC 校验不符", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (answer != MessageBoxResult.Yes)
+                {
+                    Status = "已取消写入：先修复 BCC 再写。";
+                    return;
+                }
+                FixBlock0Bcc();
+            }
+        }
+
         var force = ForceWrite ? " --force" : "";
         var cmds = new List<string>();
         for (var block = IncludeBlockZero ? 0 : 1; block < dump.Blocks.Count; block++)
@@ -915,6 +945,36 @@ public sealed class HighFrequencyViewModel : PageViewModelBase
         CurrentDumpFile = "";
         DumpInfo = "还没有载入这张卡的数据。";
         DumpBlocks.Clear();
+        HasBlock0BccProblem = false;
+        Block0BccWarning = "";
+    }
+
+    /// <summary>校验当前载入 dump 的块 0 卡号 BCC，有问题时置警告并返回 false；没有 dump 时视为正常。</summary>
+    private bool CheckBlock0Bcc()
+    {
+        var check = MifareBlock0.Check(_loadedDump is { Blocks.Count: > 0 } d ? d.Blocks[0] : null);
+        if (check is null || check.Ok)
+        {
+            HasBlock0BccProblem = false;
+            Block0BccWarning = "";
+            return true;
+        }
+        HasBlock0BccProblem = true;
+        Block0BccWarning = $"卡号 BCC 校验不符：块 0 第 5 字节是 {check.ActualBcc:X2}，按卡号 {check.UidPart} 算出应为 {check.ExpectedBcc:X2}。" +
+                           "BCC 错的卡无法通过防冲突，读卡器认不到卡，写入前必须先修复。";
+        return false;
+    }
+
+    /// <summary>把当前载入 dump 块 0 的 BCC 改成按卡号算出的正确值（内存里修，写卡/保存 dump 时生效）。</summary>
+    private void FixBlock0Bcc()
+    {
+        if (_loadedDump is not { Blocks.Count: > 0 } dump) return;
+        var check = MifareBlock0.Check(dump.Blocks[0]);
+        if (check is null || check.Ok) return;
+        dump.Blocks[0] = MifareBlock0.Fix(dump.Blocks[0]);
+        RebuildBlockRows(dump);
+        CheckBlock0Bcc();
+        Status = $"已修复块 0 的 BCC（{check.ActualBcc:X2} → {check.ExpectedBcc:X2}）。写卡会写入修复后的卡号块；「保存 dump」可存回文件。";
     }
 
     private void RefreshDictionaries()
@@ -961,7 +1021,9 @@ public sealed class HighFrequencyViewModel : PageViewModelBase
             _loadedDump = dump;
             CurrentDumpFile = path;
             UpdateDumpInfo(dump, "已载入");
-            Status = $"已载入 {Path.GetFileName(path)}";
+            Status = CheckBlock0Bcc()
+                ? $"已载入 {Path.GetFileName(path)}"
+                : $"已载入 {Path.GetFileName(path)}。{Block0BccWarning}点「修复 BCC」一键修正。";
         }
         catch (Exception ex)
         {
@@ -976,12 +1038,21 @@ public sealed class HighFrequencyViewModel : PageViewModelBase
         {
             var bytes = dump.Blocks[i];
             var trailer = dump.BlockSize == 16 && (i + 1) % 4 == 0;
+            var note = $"扇区 {SectorOf(i, dump.Blocks.Count):D2}{(trailer ? " · 密钥块" : string.Empty)}";
+            if (i == 0 && dump.BlockSize == 16)
+            {
+                var bcc = MifareBlock0.Check(bytes);
+                if (bcc is { Ok: false })
+                {
+                    note += $" · ⚠ BCC 应为 {bcc.ExpectedBcc:X2}";
+                }
+            }
             DumpBlocks.Add(new BlockRow
             {
                 Index = i,
                 Data = HexUtil.ToHex(bytes),
                 Ascii = ToAscii(bytes),
-                Note = $"扇区 {SectorOf(i, dump.Blocks.Count):D2}{(trailer ? " · 密钥块" : string.Empty)}"
+                Note = note
             });
         }
     }

@@ -57,6 +57,26 @@ object MfcDump {
         fun keyB(): String = data.copyOfRange(10, 16).joinToString("") { "%02X".format(it) }
     }
 
+    /** 块 0 卡号 BCC 校验结果 */
+    data class BccInfo(val expected: Int, val actual: Int) {
+        val ok: Boolean get() = expected == actual
+    }
+
+    /**
+     * 校验块 0 卡号 BCC：4 字节卡号 BCC = UID0^UID1^UID2^UID3；
+     * 7 字节卡号级联标志 0x88 参与（0x88^UID0^UID1^UID2）。长度不对返回 null（无法判定）。
+     */
+    fun checkBcc(block0: ByteArray): BccInfo? {
+        if (block0.size != 16) return null
+        fun b(x: Byte) = x.toInt() and 0xFF
+        val cascade = b(block0[0]) == 0x88
+        val exp = if (cascade)
+            0x88 xor b(block0[1]) xor b(block0[2]) xor b(block0[3])
+        else
+            b(block0[0]) xor b(block0[1]) xor b(block0[2]) xor b(block0[3])
+        return BccInfo(exp, b(block0[4]))
+    }
+
     /** 解析 1K/4K .bin 或每行 32 个十六进制字符的 .eml，失败返回 null */
     fun parse(file: File): List<Block>? {
         val bytes = when {

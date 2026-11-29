@@ -1,6 +1,9 @@
 <UserControl x:Class="ProxPocket.App.Views.HighFrequencyView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
     <Grid Margin="8">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="330" />
@@ -210,6 +213,15 @@
                             <Run Text="当前 dump：" /><Run Text="{Binding CurrentDumpFile}" />
                         </TextBlock>
                         <TextBlock Foreground="#FF9FD09F" TextTrimming="CharacterEllipsis" Text="{Binding DumpInfo}" />
+                        <Grid Visibility="{Binding HasBlock0BccProblem, Converter={StaticResource BoolToVisibility}}" Margin="0,2,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Foreground="#FFFFB0B0" TextWrapping="Wrap" Text="{Binding Block0BccWarning}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="修复 BCC" Command="{Binding FixBccCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    ToolTip="把块 0 第 5 字节的 BCC 改成按卡号算出的正确值；改完写卡才不会变砖。" />
+                        </Grid>
                     </StackPanel>
                     <Button Grid.Column="1" Content="同步当前卡片" Command="{Binding SyncCardCommand}" VerticalAlignment="Center" />
                 </Grid>

@@ -143,6 +143,10 @@ src/ProxPocket.App/            net10.0-windows, UseWPF，AssemblyName=ProxPocket
   （`CardParser.ParseHfSearch`）——14B/ISO15693/FeliCa/iCLASS 靠这个回退兜底，不能省。
   `hf search` 的 UID 行有 `UID....`（ISO15693/LTO）、`UID:`（14A/14B/Topaz）、FeliCa `IDm:`、iCLASS `CSN:` 几种格式，解析器都要认；
   只有 `TypeGuess` 以 `M1` 开头才更新扇区表、才允许「一键解析」跑 MFC 流水线，其它卡型如实提示去对应页面。
+- 写块 0 前必须过卡号 BCC 校验（`MifareBlock0.Check`：4 字节卡号 BCC = UID 四字节异或；7 字节卡号级联标志
+  0x88 参与计算）。`LoadFromPath` 导入时自动检测并在 dump 头部显示警告（`HasBlock0BccProblem`），
+  `WriteWholeCard` 勾选「写入 0 扇区」时不符弹窗、默认修复 BCC（只改块 0 第 5 字节）再写；
+  `hf mf csetuid`（改卡号）由客户端自己算 BCC，不走这道检查。
 
 ## 引用参考
 
