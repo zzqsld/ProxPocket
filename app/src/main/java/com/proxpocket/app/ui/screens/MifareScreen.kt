@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 private data class MfAction(
     val title: String,
     val command: String?,
+    val onClick: ((Pm3ViewModel) -> Unit)? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -133,7 +134,7 @@ private fun MfToolsTab(vm: Pm3ViewModel, busy: Boolean, targetUid: String?) {
     var repairMethod by remember { mutableStateOf<Pm3ViewModel.RepairMethod?>(null) }
 
     val analysis = listOf(
-        MfAction("读卡类型", "hf search"),
+        MfAction("读卡类型", null, onClick = { it.readCardType() }),
         MfAction("一键破解", "hf mf autopwn"),
         MfAction("三代破解", "hf mf sen"),
         MfAction("PRNG解析", "hf mf hardnested --blk 0 -a -k FFFFFFFFFFFF --tblk 4 -ta"),
@@ -167,8 +168,8 @@ private fun MfToolsTab(vm: Pm3ViewModel, busy: Boolean, targetUid: String?) {
                 ) {
                     item(span = { GridItemSpan(2) }) { SectionTitle("魔法分析") }
                     items(analysis) { a ->
-                        ToolButton(a.title, enabled = !busy && a.command != null) {
-                            a.command?.let { vm.exec(it) }
+                        ToolButton(a.title, enabled = !busy && (a.command != null || a.onClick != null)) {
+                            if (a.onClick != null) a.onClick.invoke(vm) else a.command?.let { vm.exec(it) }
                         }
                     }
                     item(span = { GridItemSpan(2) }) {
@@ -180,7 +181,7 @@ private fun MfToolsTab(vm: Pm3ViewModel, busy: Boolean, targetUid: String?) {
                     }
                     item(span = { GridItemSpan(2) }) { SectionTitle("读取") }
                     item { ToolButton("读取卡片(默认密)", enabled = !busy) { vm.exec("hf mf dump") } }
-                    item { ToolButton("密钥扫描", enabled = !busy) { vm.exec("hf mf chk --1k -f mfc_default_keys.dic") } }
+                    item { ToolButton("密钥扫描", enabled = !busy) { vm.exec("hf mf chk --1k -f mfc_common_keys.dic") } }
                     item(span = { GridItemSpan(2) }) {
                         ToolButton("知一求全", enabled = !busy) { showKnownKeyDialog = true }
                     }

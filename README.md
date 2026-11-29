@@ -25,6 +25,7 @@ PM3 Max 硬件的 RRG v4.23346 固件（开源，含刷机脚本和 Windows 客�
   深圳通 / 岭南通 / 一卡通等余额与交易记录读取
 - **Ultralight / NTAG**：读取、密钥检测；**ISO15693**：读信息 / 整卡 / 读写块 / 写 UID
 - **终端**：完整 pm3 命令行，快捷命令栏、日志复制/清空、运行计时、输出同步到 logcat
+- **连接**：USB OTG、TD5322A BLE GATT（FF00/FF01/FF02）与经典蓝牙 SPP
 - **体验细节**：免连接可先浏览全部功能界面；操作完成/失败均有 Toast 提示；
   内置合并后的密钥字典（默认字典 + 常见系统密钥）
 
@@ -39,7 +40,16 @@ PM3 Max 硬件的 RRG v4.23346 固件（开源，含刷机脚本和 Windows 客�
 | `*-armeabi-v7a.apk` | 老旧 32 位手机 |
 | `*-x86.apk` / `*-x86_64.apk` | Intel 处理器设备、x86 模拟器 |
 
-手机需支持 USB OTG，配合 OTG 转接线连接 PM3 设备。
+手机可用 USB OTG 直连，也可连接接在 PM3 UART 上的 TD5322A 蓝牙模块。Android BLE 扫描在 Android 12+
+请求“附近设备”权限；Android 8–11 请求位置权限（仅为系统 BLE 扫描要求，不保存位置）。
+BLE 使用手册定义的 FF00 服务、FF01 notify 接收和 FF02 write 发送；模块需处于 BLE 从机/广播模式。
+SPP 仅适用于支持 BLE&SPP 双模的模块，并需先在系统蓝牙设置中配对。
+
+Windows 客户端通过经典蓝牙 SPP 虚拟 COM 端口连接，不走 BLE GATT。TD5322A 需支持双模并设置
+`AT+MODE=1` 后重启；在 Windows 配对并创建 Outgoing COM 端口，再在设备页选择该 COM。
+BLE-only 模块不能通过 Windows SPP 使用。模块 UART 默认 115200、8N1、无流控；按手册连接并确认 IO 电平兼容，
+不要将 5V UART 直接接到模块。如模块状态文本影响 PM3 握手，可经 UART 配置 `AT+LOG=0` 后重启。
+蓝牙吞吐低于 USB，读大块数据可能更慢。
 
 ## 架构
 
@@ -48,22 +58,22 @@ PM3 Max 硬件的 RRG v4.23346 固件（开源，含刷机脚本和 Windows 客�
 │  Connect / Home / Mifare / LowFreq / Terminal 等页面        │
 ├────────────────────────────────────────────────────────────┤
 │  Pm3ViewModel：连接状态机 + 命令队列（串行执行）              │
-├──────────────┬─────────────────────────────────────────────┤
-│ UsbCdcDevice │  Pm3Core (JNI)                               │
-│ (CDC-ACM 驱动)│  └─ libpm3bridge.so                          │
-│     ↕ Bulk   │       ↕ pm3_open("tcp:127.0.0.1:port")       │
-│  Pm3Bridge   │  libpm3rrg_rdv4.so（完整 pm3 客户端核心）     │
-│  USB↔TCP 桥  │       （RRG/Iceman v4.23346 编译为库）        │
+├──────────────────────────────┬─────────────────────────────┤
+│ Pm3ByteLink                  │ Pm3Core (JNI)                │
+│ USB CDC / Bluetooth SPP / BLE│ └─ libpm3bridge.so           │
+│            ↕ local TCP        │      ↕ pm3_open("tcp:…")     │
+│ Pm3Bridge (local TCP)        │ libpm3rrg_rdv4.so            │
+│                              │ (RRG/Iceman v4.23346)         │
 └──────────────┴─────────────────────────────────────────────┘
-                          ↕ USB OTG
+                    USB OTG / Bluetooth
                     Proxmark3 设备
 ```
 
 - 原生核心直接复用 RRG/Iceman 客户端（`third_party/rrg-tmp`，基于稳定版
   `v4.23346`），用其官方 `experimental_lib` 目标编译成共享库，因此
   `hf mf autopwn` 等全部客户端逻辑原样可用。
-- 客户端 uart 层原生支持 `tcp:` 连接，App 侧 `Pm3Bridge` 在本机回环起 TCP 服务
-  转发到 USB Bulk 端点，无需修改 uart 代码。
+- 客户端 uart 层原生支持 `tcp:` 连接，App 侧 `Pm3Bridge` 在本机回环起 TCP 服务，
+  把串流转发到 USB CDC 或蓝牙链路，无需修改客户端 uart 代码。
 - pm3 运行资源（字典、hardnested 表、aidlist 等）打包在
   `app/src/main/assets/pm3/`，首次启动释放到 `filesDir/.proxmark3/`。
 

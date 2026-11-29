@@ -1,0 +1,51 @@
+<UserControl x:Class="ProxPocket.App.Views.MacroView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="380" />
+            <ColumnDefinition Width="280" />
+        </Grid.ColumnDefinitions>
+
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <WrapPanel Grid.Row="0">
+                <Button Content="载入 .LST" Command="{Binding LoadCommand}" />
+                <Button Content="保存 .LST" Command="{Binding SaveCommand}" />
+                <Button Content="填入示例" Command="{Binding ExampleCommand}" />
+                <Button Content="运行" Command="{Binding RunCommand}" FontWeight="Bold" />
+            </WrapPanel>
+            <TextBox Grid.Row="1" Margin="0,6,0,0" Text="{Binding LinesText, UpdateSourceTrigger=PropertyChanged}"
+                     AcceptsReturn="True" FontFamily="Consolas" FontSize="13"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+            <TextBlock Grid.Row="2" Margin="0,6,0,0" Text="{Binding Status}" TextWrapping="Wrap" Foreground="#FF404040" />
+        </Grid>
+
+        <StackPanel Grid.Column="1" Margin="8,0,0,0">
+            <GroupBox Header="执行参数">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="每条间隔(ms)：" />
+                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding DelayMsText, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="循环次数：" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding LoopCountText, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+            </GroupBox>
+            <GroupBox Header="说明">
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="宏是逐条一次性命令，每条都会重新连接设备，因此比真实串口会话慢；需要长时间连续的采集请直接用命令行页。" />
+            </GroupBox>
+        </StackPanel>
+    </Grid>
+</UserControl>

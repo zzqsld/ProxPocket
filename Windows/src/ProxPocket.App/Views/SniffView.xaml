@@ -1,0 +1,68 @@
+<UserControl x:Class="ProxPocket.App.Views.SniffView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="260" />
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <GroupBox Header="开始嗅探（按设备按钮停止）">
+                <StackPanel>
+                    <Button Content="HF 14A 嗅探（M1 / CPU 卡 / 手机 NFC）" Command="{Binding StartHf14aCommand}" />
+                    <Button Content="HF 通用嗅探（自动识别协议）" Command="{Binding StartHfCommand}" />
+                    <Button Content="iCLASS 嗅探" Command="{Binding StartIclassCommand}" />
+                    <Button Content="LF 低频嗅探（ID 卡）" Command="{Binding StartLfCommand}" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="4,6,4,0"
+                               Text="开始后设备独立抓包：可断开蓝牙/USB 去现场，保持设备通电，trace 保留在 RAM；按设备按钮停止后回来重连再读轨迹。" />
+                </StackPanel>
+            </GroupBox>
+            <GroupBox Header="读取结果（停止嗅探后）">
+                <StackPanel>
+                    <Button Content="列出 14A 轨迹" Command="{Binding List14aCommand}" />
+                    <Button Content="列出 MF 轨迹（Mifare 加密通信）" Command="{Binding ListMfCommand}" />
+                    <Button Content="列出 15693 轨迹" Command="{Binding List15Command}" />
+                    <Button Content="列出 iCLASS 轨迹" Command="{Binding ListIclassCommand}" />
+                    <Button Content="打开波形窗口" Command="{Binding PlotCommand}" />
+                </StackPanel>
+            </GroupBox>
+            <GroupBox Header="trace 文件">
+                <StackPanel>
+                    <Button Content="保存当前 trace（RAM → 文件）" Command="{Binding SaveTraceCommand}" />
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="过滤：" />
+                        <TextBox Grid.Column="1" Text="{Binding TraceFilter, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                    <Button Content="刷新列表" Command="{Binding RefreshFilesCommand}" Margin="0,4,0,0" />
+                    <Button Content="载入选中的 .trace" Command="{Binding LoadTraceCommand}" />
+                    <Button Content="打开目录" Command="{Binding OpenFolderCommand}" />
+                </StackPanel>
+            </GroupBox>
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="4,8,4,0" Foreground="#FF404040" />
+        </StackPanel>
+        </ScrollViewer>
+
+        <GroupBox Grid.Column="1" Header="轨迹输出">
+            <ListBox ItemsSource="{Binding TraceLog}" FontFamily="Consolas" FontSize="12"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Text}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </GroupBox>
+
+        <GroupBox Grid.Column="2" Header="文件（点选后可载入）">
+            <ListBox ItemsSource="{Binding TraceFiles}" SelectedItem="{Binding SelectedTraceFile}"
+                     FontSize="11" ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+        </GroupBox>
+    </Grid>
+</UserControl>

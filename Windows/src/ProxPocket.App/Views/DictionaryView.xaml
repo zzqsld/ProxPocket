@@ -1,0 +1,103 @@
+<UserControl x:Class="ProxPocket.App.Views.DictionaryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250" />
+            <ColumnDefinition Width="*" MinWidth="240" />
+            <ColumnDefinition Width="560" />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Grid.Column="0" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Top">
+                <Button Content="刷新字典列表" Command="{Binding RefreshCommand}" />
+            </StackPanel>
+            <GroupBox Header="客户端 dictionaries" Margin="0,6,0,0">
+                <ListBox ItemsSource="{Binding Dictionaries}" SelectedValue="{Binding SelectedDictionaryPath}"
+                         SelectedValuePath="Path" FontSize="11">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+                                <TextBlock Foreground="#FF606060" FontSize="10">
+                                    <Run Text="{Binding Kind}" /><Run Text=" / " /><Run Text="{Binding KeyCount}" /><Run Text=" 条" />
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </GroupBox>
+        </DockPanel>
+
+        <Grid Grid.Column="1" Margin="8,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <WrapPanel Grid.Row="0">
+                <Button Content="载入" Command="{Binding LoadKeysCommand}" />
+                <Button Content="保存" Command="{Binding SaveKeysCommand}" />
+                <Button Content="去重并排序" Command="{Binding DedupeCommand}" />
+                <Button Content="导入文件到密钥库" Command="{Binding ImportFileCommand}" />
+            </WrapPanel>
+            <TextBox Grid.Row="1" Margin="0,6,0,0" Text="{Binding KeysText, UpdateSourceTrigger=PropertyChanged}"
+                     AcceptsReturn="True" FontFamily="Consolas" FontSize="13"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+            <TextBlock Grid.Row="2" Margin="0,6,0,0" Text="{Binding Status}" TextWrapping="Wrap" Foreground="#FF404040" />
+        </Grid>
+
+        <DockPanel Grid.Column="2" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Top">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="搜索：" />
+                    <TextBox Grid.Column="1" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="80" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="新密钥：" />
+                    <TextBox Grid.Column="1" Text="{Binding NewKey, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Grid.Column="2" Text="类型：" Margin="6,0,4,0" />
+                    <ComboBox Grid.Column="3" IsEditable="True" ItemsSource="{Binding KeyTypes}" Text="{Binding NewKeyType, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="备注：" />
+                    <TextBox Grid.Column="1" Text="{Binding NewNote, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+                <WrapPanel Margin="0,4,0,0">
+                    <Button Content="加入密钥库" Command="{Binding AddVaultKeyCommand}" />
+                    <Button Content="删除选中" Command="{Binding RemoveVaultKeyCommand}" />
+                    <Button Content="导出为 .dic" Command="{Binding ExportVaultCommand}" />
+                    <Button Content="导入 RDV4GUI/MAX 密钥" Command="{Binding ImportLegacyCommand}"
+                            ToolTip="扫描 RDV4GUI260105\User 和 20260415MAX\user|client 里的 .dic、dump.json、-key.bin，只读数据文件" />
+                </WrapPanel>
+            </StackPanel>
+            <GroupBox Header="本地密钥库" Margin="0,6,0,0">
+                <DataGrid HorizontalScrollBarVisibility="Auto" ItemsSource="{Binding FilteredVaultKeys}" SelectedItem="{Binding SelectedVaultKey, Mode=TwoWay}"
+                          AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                          FontSize="11">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="密钥" Binding="{Binding Key}" Width="110" />
+                        <DataGridTextColumn Header="类型" Binding="{Binding KeyType}" Width="44" />
+                        <DataGridTextColumn Header="范围" Binding="{Binding Scope}" Width="150" />
+                        <DataGridTextColumn Header="备注" Binding="{Binding Note}" Width="130" />
+                        <DataGridTextColumn Header="时间" Binding="{Binding DisplayTime}" Width="100" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </GroupBox>
+        </DockPanel>
+    </Grid>
+</UserControl>

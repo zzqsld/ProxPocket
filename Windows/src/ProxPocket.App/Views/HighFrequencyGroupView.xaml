@@ -1,0 +1,12 @@
+<UserControl x:Class="ProxPocket.App.Views.HighFrequencyGroupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:ProxPocket.App.ViewModels">
+    <TabControl ItemsSource="{Binding Tabs}" SelectedIndex="0" Padding="0" BorderThickness="0" Background="Transparent">
+        <TabControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:PageViewModelBase}">
+                <TextBlock Text="{Binding Title}" Margin="12,5" FontSize="13" />
+            </DataTemplate>
+        </TabControl.ItemTemplate>
+    </TabControl>
+</UserControl>

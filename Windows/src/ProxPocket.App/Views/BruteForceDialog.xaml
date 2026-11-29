@@ -1,0 +1,80 @@
+<Window x:Class="ProxPocket.App.Views.BruteForceDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="暴力破解 — 生成大量密钥挨个尝试" Width="470" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <StackPanel Margin="14">
+        <TextBlock TextWrapping="Wrap" Foreground="#FF666666" Margin="0,0,0,8"
+                   Text="按选中的模式在本地生成候选密钥，分批（每批一万把）写入临时字典后用 fchk 快速校验，全程约 90 把/秒。命中会自动填进扇区表并记入卡号密钥库。全部密钥都是随机的卡基本碰不中——这个功能赌的是密钥“有规律”（卡号、生日、手机号、顺子）。" />
+
+        <GroupBox Header="生成模式（可多选，按勾选顺序执行）" Margin="0,0,0,6">
+            <StackPanel Margin="6,2">
+                <CheckBox x:Name="SeqBcdCheck" Content="十进制顺序段（卡号式：000000000000 起逐把 +1）" IsChecked="True" Margin="0,2" />
+                <Grid Margin="20,0,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="从" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" x:Name="SeqBcdStartBox" Text="000000000000" Margin="4,1" FontFamily="Consolas" />
+                    <TextBlock Grid.Column="2" Text="到" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="3" x:Name="SeqBcdEndBox" Text="000000010000" Margin="4,1" FontFamily="Consolas" />
+                </Grid>
+
+                <CheckBox x:Name="SeqHexCheck" Content="十六进制顺序段（指定起止，逐把 +1）" Margin="0,2" />
+                <Grid Margin="20,0,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="从" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" x:Name="SeqHexStartBox" Text="000000000000" Margin="4,1" FontFamily="Consolas" />
+                    <TextBlock Grid.Column="2" Text="到" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="3" x:Name="SeqHexEndBox" Text="00000000FFFF" Margin="4,1" FontFamily="Consolas" />
+                </Grid>
+
+                <CheckBox x:Name="DateCheck" Content="日期密钥（生日/年份习惯：YYMMDD、20YYMMDD 等 4 种排布）" IsChecked="True" Margin="0,2" />
+                <Grid Margin="20,0,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="年份" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" x:Name="DateStartBox" Text="1990" Margin="4,1" FontFamily="Consolas" />
+                    <TextBlock Grid.Column="2" Text="到" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="3" x:Name="DateEndBox" Text="2030" Margin="4,1" FontFamily="Consolas" />
+                </Grid>
+
+                <CheckBox x:Name="PhoneCheck" Content="手机号段（130–199 开头，很多门禁拿手机号当密钥）" Margin="0,2" />
+                <Grid Margin="20,0,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="尾号" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" x:Name="PhoneStartBox" Text="0000" Margin="4,1" FontFamily="Consolas" />
+                    <TextBlock Grid.Column="2" Text="到" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="3" x:Name="PhoneEndBox" Text="9999" Margin="4,1" FontFamily="Consolas" />
+                </Grid>
+
+                <CheckBox x:Name="PatternCheck" Content="常见模式（字节重复、顺子、镜像、A0A1A2 厂商序列）" IsChecked="True" Margin="0,2" />
+                <CheckBox x:Name="AsciiCheck" Content="ASCII 数字（“123456”→313233343536 这类）" Margin="0,2" />
+            </StackPanel>
+        </GroupBox>
+
+        <TextBlock x:Name="EstimateText" Foreground="#FF1F4E79" FontWeight="Bold" Margin="0,2,0,0" TextWrapping="Wrap" />
+        <TextBlock x:Name="ErrorText" Foreground="#FFB00000" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="开始破解" Width="82" Margin="0,0,8,0" IsDefault="True" Click="Ok_Click" />
+            <Button Content="取消" Width="60" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

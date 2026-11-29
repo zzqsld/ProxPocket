@@ -1,0 +1,189 @@
+<UserControl x:Class="ProxPocket.App.Views.Iso15View"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="340" />
+            <ColumnDefinition Width="*" MinWidth="320" />
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <GroupBox Header="卡片信息">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="UID：" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Uid, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="DSFID：" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Dsfid, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="AFI：" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Afi, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="页大小：" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding PageSizeText, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="页数：" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding PageCountText, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                </GroupBox>
+
+                <GroupBox Header="ISO15693">
+                    <StackPanel>
+                        <UniformGrid Columns="2">
+                            <Button Content="读卡" Command="{Binding ReadCardCommand}" />
+                            <Button Content="Dump" Command="{Binding DumpCommand}" />
+                            <Button Content="Restore" Command="{Binding RestoreCommand}" />
+                            <Button Content="载入文件" Command="{Binding LoadFileCommand}" />
+                        </UniformGrid>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="60" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="页号：" />
+                            <TextBox Grid.Column="1" Text="{Binding TargetPage, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Text="数据：" Margin="8,0,4,0" />
+                            <TextBox Grid.Column="3" Text="{Binding PageData, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                        <UniformGrid Columns="3" Margin="0,4,0,0">
+                            <Button Content="读页" Command="{Binding ReadPageCommand}" />
+                            <Button Content="写页" Command="{Binding WritePageCommand}" />
+                            <Button Content="写 DSFID" Command="{Binding WriteDsfidCommand}" />
+                        </UniformGrid>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="改 UID（兼容卡）">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="新 UID：" />
+                            <TextBox Grid.Column="1" Text="{Binding NewUid, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="8 字节 / 16 个十六进制字符" />
+                        </Grid>
+                        <WrapPanel Margin="0,4,0,0">
+                            <CheckBox Content="生成 type 2" IsChecked="{Binding Gen2}" />
+                            <CheckBox Content="生成 type 3" IsChecked="{Binding Gen3}" />
+                        </WrapPanel>
+                        <Button Content="写入 UID" Command="{Binding SetUidCommand}" Margin="0,4,0,0" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="hf 15 csetuid 只对支持该指令的兼容标签有效，普通原厂卡会失败。" />
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="NTAG / Ultralight">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="密码/密钥：" />
+                            <TextBox Grid.Column="1" Text="{Binding NtagKey, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="留空 = 不使用密码。NTAG / Ultralight EV1 密码 8 位十六进制（4 字节），Ultralight C 密钥 32 位（16 字节）。" />
+                        </Grid>
+                        <UniformGrid Columns="2">
+                            <Button Content="读标签信息" Command="{Binding NtagInfoCommand}"
+                                    ToolTip="hf mfu info：型号、UID、Lock/OTP、版本、容量、签名、计数器、NDEF 容器。" />
+                            <Button Content="NTAG dump" Command="{Binding NtagDumpCommand}" />
+                        </UniformGrid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="60" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="块号：" />
+                            <TextBox Grid.Column="1" Text="{Binding MfuBlock, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Column="2" Content="读块" Command="{Binding NtagReadBlockCommand}" />
+                            <Button Grid.Column="3" Content="读 NDEF" Command="{Binding NdefReadCommand}" />
+                        </Grid>
+                        <Button Content="格式化 NDEF" Command="{Binding NdefFormatCommand}" Margin="2,2"
+                                ToolTip="hf mfu ndefformat --erase：写 Capability Container 并清空 NDEF 区，块 3 为 OTP，不可逆。" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="40" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="语言：" />
+                            <TextBox Grid.Column="1" Text="{Binding NdefLang, UpdateSourceTrigger=PropertyChanged}" ToolTip="NDEF 文本记录的语言代码，如 zh / en" />
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="文本：" />
+                            <TextBox Grid.Column="1" Text="{Binding NdefText, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Column="2" Content="写文本" Command="{Binding NdefWriteTextCommand}" />
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="URI：" />
+                            <TextBox Grid.Column="1" Text="{Binding NdefUri, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Column="2" Content="写 URI" Command="{Binding NdefWriteUriCommand}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="写 NDEF 前标签要有 Capability Container；没有就先「格式化 NDEF」。内容不能含英文分号或单双引号（客户端 -c 参数限制）。写卡命令需要设备页打开写卡开关。" />
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Column="1" Margin="8,0,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="#FF1E1E1E" Padding="6,4">
+                <TextBlock Foreground="#FFE8E8E8" TextTrimming="CharacterEllipsis">
+                    <Run Text="当前 dump：" /><Run Text="{Binding CurrentDumpFile}" />
+                </TextBlock>
+            </Border>
+            <TabControl Grid.Row="1" Margin="0,6,0,0">
+                <TabItem Header="ISO15693 页">
+                    <DataGrid HorizontalScrollBarVisibility="Auto" ItemsSource="{Binding Pages}" AutoGenerateColumns="False"
+                              IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                              FontFamily="Consolas" FontSize="13">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="页" Binding="{Binding Label}" Width="60" />
+                            <DataGridTextColumn Header="数据" Binding="{Binding Data}" Width="220" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+                <TabItem Header="NTAG 信息">
+                    <TextBox Text="{Binding MfuSummary, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                             FontFamily="Consolas" FontSize="13" />
+                </TabItem>
+                <TabItem Header="NDEF / 块输出">
+                    <TextBox Text="{Binding NdefOutput, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                             FontFamily="Consolas" FontSize="12" />
+                </TabItem>
+            </TabControl>
+            <TextBlock Grid.Row="2" Margin="0,6,0,0" Text="{Binding Status}" TextWrapping="Wrap" Foreground="#FF404040" />
+        </Grid>
+    </Grid>
+</UserControl>

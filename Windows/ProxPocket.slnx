@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ProxPocket.App/ProxPocket.App.csproj" />
+    <Project Path="src/ProxPocket.Core/ProxPocket.Core.csproj" />
+  </Folder>
+</Solution>

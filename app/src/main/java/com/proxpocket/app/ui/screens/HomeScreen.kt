@@ -72,6 +72,7 @@ fun HomeScreen(
         HomeAction("CPU 卡", "ISO14443A / APDU", Icons.Filled.Memory, "cpu"),
         HomeAction("公交卡", "余额 / 交易记录", Icons.Filled.DirectionsBus, "transit"),
         HomeAction("护照/通行证", "eMRTD / BAC 认证", Icons.Filled.Badge, "emrtd"),
+        HomeAction("嗅探抓包", "抓取读卡器与卡片通信", Icons.Filled.Wifi, "sniff"),
         HomeAction("数据管理", "dump / 密钥文件", Icons.Filled.FolderOpen, "files"),
         HomeAction("设备配置", "参数调整与固件信息", Icons.Filled.Settings, "device"),
     )

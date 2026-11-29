@@ -16,7 +16,7 @@ import java.io.Closeable
 class UsbCdcDevice(
     private val manager: UsbManager,
     val device: UsbDevice,
-) : Closeable {
+) : Pm3ByteLink {
 
     private var connection: UsbDeviceConnection? = null
     private var controlInterface: UsbInterface? = null
@@ -110,16 +110,16 @@ class UsbCdcDevice(
     }
 
     /** 返回读取到的字节数，超时或出错返回 <= 0 */
-    fun read(buf: ByteArray, timeoutMs: Int): Int {
+    override fun read(buffer: ByteArray, timeoutMs: Int): Int {
         val conn = connection ?: return -1
-        return conn.bulkTransfer(epIn, buf, buf.size, timeoutMs)
+        return conn.bulkTransfer(epIn, buffer, buffer.size, timeoutMs).coerceAtLeast(0)
     }
 
-    fun write(buf: ByteArray, length: Int, timeoutMs: Int): Int {
+    override fun write(buffer: ByteArray, length: Int, timeoutMs: Int): Int {
         val conn = connection ?: return -1
         var sent = 0
         while (sent < length) {
-            val n = conn.bulkTransfer(epOut, buf, sent, length - sent, timeoutMs)
+            val n = conn.bulkTransfer(epOut, buffer, sent, length - sent, timeoutMs)
             if (n < 0) return if (sent > 0) sent else n
             sent += n
         }

@@ -13,7 +13,7 @@ object Pm3Assets {
     private const val ASSET_ROOT = "pm3"
     private const val TARGET_DIR = ".proxmark3"
     private const val STAMP_FILE = ".extract_version"
-    private const val EXTRACT_VERSION = 3
+    private const val EXTRACT_VERSION = 4
 
     /** 资源是否已就绪（首启释放完成后为 true） */
     val ready = kotlinx.coroutines.flow.MutableStateFlow(false)

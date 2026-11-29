@@ -1,0 +1,32 @@
+<Window x:Class="ProxPocket.App.Views.SeedKeyDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="知一求全 — 用已知密钥级联破解" Width="440" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <StackPanel Margin="14">
+        <TextBlock TextWrapping="Wrap" Foreground="#FF666666" Margin="0,0,0,8"
+                   Text="输入至少一把这张卡的已知密钥（比如出厂密钥、之前解出来的、别处抄来的）。软件会从它开始级联推出其余扇区并读出整卡——这条路线不需要卡片有任何漏洞。" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="密钥：" VerticalAlignment="Center" Margin="0,3" />
+            <TextBox Grid.Row="0" Grid.Column="1" x:Name="KeyBox" Margin="0,3" FontFamily="Consolas" />
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="块号：" VerticalAlignment="Center" Margin="0,3" />
+            <TextBox Grid.Row="1" Grid.Column="1" x:Name="BlockBox" Text="0" Margin="0,3" Width="60"
+                     HorizontalAlignment="Left" />
+            <CheckBox Grid.Row="2" Grid.Column="1" x:Name="KeyBCheck" Content="这把密钥是 Key B（默认 Key A）" Margin="0,5" />
+        </Grid>
+        <TextBlock x:Name="ErrorText" Foreground="#FFB00000" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="开始解密" Width="82" Margin="0,0,8,0" IsDefault="True" Click="Ok_Click" />
+            <Button Content="取消" Width="60" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

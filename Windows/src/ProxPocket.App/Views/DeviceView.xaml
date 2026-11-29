@@ -1,0 +1,89 @@
+<UserControl x:Class="ProxPocket.App.Views.DeviceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="10">
+            <TextBlock Style="{StaticResource Section}" Text="设备与客户端" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="客户端路径：" />
+                <TextBox Grid.Column="1" Text="{Binding ClientPath, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Grid.Column="2" Content="浏览…" Command="{Binding BrowseClientCommand}" />
+                <Button Grid.Column="3" Content="探测版本" Command="{Binding ProbeClientCommand}" />
+            </Grid>
+
+            <Grid Margin="0,6,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="160" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="COM 口（USB/SPP）：" />
+                <ComboBox Grid.Column="1" IsEditable="True" Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
+                          ItemsSource="{Binding Ports}" />
+                <Button Grid.Column="2" Content="刷新端口" Command="{Binding RefreshPortsCommand}" />
+                <Button Grid.Column="3" Content="蓝牙设置" Command="{Binding OpenBluetoothSettingsCommand}" />
+                <Button Grid.Column="4" Content="自动扫描连接" Command="{Binding AutoScanCommand}" />
+                <Button Grid.Column="5" Content="连接" Command="{Binding ConnectCommand}" FontWeight="Bold" />
+                <Button Grid.Column="6" Content="断开" Command="{Binding DisconnectCommand}" />
+            </Grid>
+            <TextBlock Style="{StaticResource Hint}" Margin="4,4,4,0"
+                       Text="Windows 蓝牙走经典 SPP 虚拟 COM：先配对模块并创建 Outgoing COM 端口，再刷新并选择该 COM。BLE-only 模块不会生成 COM；请使用支持 SPP 的双模版本。" />
+
+            <Grid Margin="0,6,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="输出目录：" />
+                <TextBox Grid.Column="1" Text="{Binding OutputFolder, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Grid.Column="2" Content="浏览…" Command="{Binding BrowseOutputCommand}" />
+                <Button Grid.Column="3" Content="打开目录" Command="{Binding OpenFolderCommand}" />
+            </Grid>
+
+            <TextBlock Style="{StaticResource Hint}" Margin="4,4,4,0"
+                       Text="{Binding ClientArtifactInfo}" TextWrapping="Wrap" />
+
+            <WrapPanel Margin="0,8,0,0">
+                <CheckBox Content="模拟模式（无硬件，用假输出调试界面）" IsChecked="{Binding UseFakeTransport}" />
+                <CheckBox Content="允许写卡命令" IsChecked="{Binding AllowWriteCommands}" />
+                <CheckBox Content="启动时自动扫描端口并连接" IsChecked="{Binding AutoConnect}" />
+                <CheckBox Content="连接时显示客户端完整输出" IsChecked="{Binding VerboseConnectOutput}" />
+                <TextBlock Text="单条命令超时(秒)：" Margin="12,0,4,0" />
+                <TextBox Width="60" Text="{Binding TimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Content="保存设置" Command="{Binding ApplyCommand}" />
+            </WrapPanel>
+
+            <TextBlock Style="{StaticResource Hint}" Margin="4,8,4,0"
+                       Text="提示：留空输出目录时，dump 会写到客户端所在目录；写卡类命令都会二次确认。" />
+
+            <GroupBox Header="当前设备" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Text="{Binding DeviceText}" FontSize="14" FontWeight="Bold" />
+                    <TextBlock Text="{Binding ClientText}" Foreground="#FF505050" />
+                    <TextBlock Style="{StaticResource Hint}"
+                               Text="本客户端按 PM3Max-OpenFW v4.23346（capabilities v11）调试；固件对不上时连接会失败，控制台会打印客户端原文。" />
+                    <WrapPanel>
+                        <Button Content="导出脱敏诊断" Command="{Binding ExportDiagnosticsCommand}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="仅导出版本、环境和设备摘要；不会包含控制台日志、UID、dump 或密钥。" />
+                    </WrapPanel>
+                </StackPanel>
+            </GroupBox>
+
+            <TextBlock Style="{StaticResource Section}" Text="本页状态" />
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

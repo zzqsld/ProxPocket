@@ -1,0 +1,189 @@
+<UserControl x:Class="ProxPocket.App.Views.EmrtdView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="340" />
+            <ColumnDefinition Width="*" MinWidth="320" />
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <GroupBox Header="电子证件（eMRTD）">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="支持带芯片的护照、港澳通行证、台胞证等 ICAO 9303 证件。读取由固件 hf emrtd 建立 PACE / BAC 安全通道。" />
+                        <UniformGrid Columns="2">
+                            <Button Content="读证件信息" Command="{Binding ReadInfoCommand}"
+                                    ToolTip="hf emrtd info：认证后读取 DG1 身份页。" />
+                            <Button Content="读取全部数据" Command="{Binding DumpCommand}"
+                                    ToolTip="hf emrtd dump：读取全部数据组到应用输出目录，可能持续几分钟。" />
+                        </UniformGrid>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="认证信息（可选，按证件而定）">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="证件号：" />
+                            <TextBox Grid.Column="1" Text="{Binding DocumentNumber, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="最多 9 位字母或数字，如 E12345678" />
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="生日：" />
+                            <TextBox Grid.Column="1" Text="{Binding DateOfBirth, UpdateSourceTrigger=PropertyChanged}" ToolTip="6 位数字，YYMMDD" />
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="有效期：" />
+                            <TextBox Grid.Column="1" Text="{Binding Expiry, UpdateSourceTrigger=PropertyChanged}" ToolTip="6 位数字，YYMMDD，证件到期日" />
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="MRZ 第二行：" VerticalAlignment="Top" />
+                            <TextBox Grid.Column="1" Height="52" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top"
+                                     Text="{Binding MrzLine2, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="护照资料页最下面两行中的第二行，44 个字符。填了 MRZ 会优先于上面的证件号 / 生日 / 有效期。" />
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="CAN：" />
+                            <TextBox Grid.Column="1" Text="{Binding Can, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="1–14 位数字，常用于部分身份证件 PACE。填 CAN 时请清空证件号 / 生日 / 有效期。" />
+                        </Grid>
+                        <WrapPanel Margin="0,4,0,0">
+                            <CheckBox Content="强制 PACE" IsChecked="{Binding ForcePace}" ToolTip="需要 CAN 或 MRZ" />
+                            <CheckBox Content="强制 BAC" IsChecked="{Binding ForceBac}" ToolTip="需要 44 位 MRZ 第二行" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="不填也能试读，但多数证件会先返回芯片能力而读不到身份页。证件号 / 生日 / 有效期来自证件资料页，只在本机使用。" />
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="离线解析已 dump 的文件">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding DumpDirectory, Mode=OneWay}" IsReadOnly="True" />
+                            <Button Grid.Column="1" Content="选择目录" Command="{Binding ChooseDirectoryCommand}" MinWidth="72" />
+                        </Grid>
+                        <UniformGrid Columns="2">
+                            <Button Content="离线解析" Command="{Binding OfflineInfoCommand}"
+                                    ToolTip="hf emrtd info --dir：不接触卡片，解析已 dump 的文件。" />
+                            <Button Content="刷新文件" Command="{Binding RefreshFilesCommand}" />
+                        </UniformGrid>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="dump 文件包含证件个人资料；不要上传或提交到公开仓库。" />
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Column="1" Margin="8,0,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="#FF1E1E1E" Padding="6,4">
+                <TextBlock Foreground="#FFE8E8E8" TextTrimming="CharacterEllipsis">
+                    <Run Text="{Binding DocumentType}" /><Run Text="  " /><Run Text="{Binding Name}" /><Run Text="  " /><Run Text="{Binding Session}" />
+                </TextBlock>
+            </Border>
+            <TabControl Grid.Row="1" Margin="0,6,0,0">
+                <TabItem Header="证件信息">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="证件类型：" />
+                            <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding DocumentType, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="版面：" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding FormFactor, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="签发国：" />
+                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding IssuingState, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="国籍：" />
+                            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Nationality, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="姓名：" />
+                            <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Name, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="证件号：" />
+                            <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding ParsedDocumentNumber, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="6" Grid.Column="0" Text="出生日期：" />
+                            <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding ParsedDateOfBirth, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="7" Grid.Column="0" Text="性别：" />
+                            <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding Sex, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="8" Grid.Column="0" Text="有效期至：" />
+                            <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding ParsedExpiry, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="9" Grid.Column="0" Text="通信协议：" />
+                            <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding Communication, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="10" Grid.Column="0" Text="认证要求：" />
+                            <TextBox Grid.Row="10" Grid.Column="1" Text="{Binding Authentication, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="11" Grid.Column="0" Text="PACE：" />
+                            <TextBox Grid.Row="11" Grid.Column="1" Text="{Binding Pace, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="12" Grid.Column="0" Text="认证结果：" />
+                            <TextBox Grid.Row="12" Grid.Column="1" Text="{Binding AuthResult, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="13" Grid.Column="0" Text="会话：" />
+                            <TextBox Grid.Row="13" Grid.Column="1" Text="{Binding Session, Mode=OneWay}" IsReadOnly="True" />
+                            <TextBlock Grid.Row="14" Grid.Column="0" Text="警告：" VerticalAlignment="Top" />
+                            <TextBox Grid.Row="14" Grid.Column="1" Text="{Binding Warnings, Mode=OneWay}" IsReadOnly="True"
+                                     TextWrapping="Wrap" AcceptsReturn="True" MinHeight="44" VerticalContentAlignment="Top" />
+                            <TextBlock Grid.Row="15" Grid.Column="0" Text="dump 目录：" VerticalAlignment="Top" />
+                            <TextBox Grid.Row="15" Grid.Column="1" Text="{Binding DumpDirectory, Mode=OneWay}" IsReadOnly="True"
+                                     TextWrapping="Wrap" />
+                        </Grid>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="原始输出">
+                    <TextBox Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                             FontFamily="Consolas" FontSize="12" />
+                </TabItem>
+                <TabItem Header="dump 文件">
+                    <ListBox ItemsSource="{Binding DumpFiles}" Margin="4,2"
+                             FontFamily="Consolas" FontSize="12" ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+                </TabItem>
+            </TabControl>
+            <TextBlock Grid.Row="2" Margin="0,6,0,0" Text="{Binding Status}" TextWrapping="Wrap" Foreground="#FF404040" />
+        </Grid>
+    </Grid>
+</UserControl>

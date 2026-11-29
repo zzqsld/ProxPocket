@@ -6,9 +6,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +40,8 @@ import com.proxpocket.app.ui.screens.Iso15693Screen
 import com.proxpocket.app.ui.screens.LowFreqScreen
 import com.proxpocket.app.ui.screens.MifareScreen
 import com.proxpocket.app.ui.screens.PlaceholderScreen
+import com.proxpocket.app.ui.screens.SniffScreen
+import com.proxpocket.app.ui.screens.TraceViewScreen
 import com.proxpocket.app.ui.screens.TerminalScreen
 import com.proxpocket.app.ui.screens.TransitScreen
 import com.proxpocket.app.ui.screens.UltralightScreen
@@ -86,7 +93,32 @@ fun ProxPocketApp(vm: Pm3ViewModel) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+        // 全局连接状态条：所有页面可见
+        val (barColor, barText) = when (val cs = connState) {
+            is Pm3ViewModel.ConnState.Connected ->
+                androidx.compose.ui.graphics.Color(0xFF2E7D32) to "已连接：${cs.deviceName}"
+            is Pm3ViewModel.ConnState.Connecting ->
+                androidx.compose.ui.graphics.Color(0xFFF9A825) to "正在连接设备…"
+            is Pm3ViewModel.ConnState.Error ->
+                androidx.compose.ui.graphics.Color(0xFFC62828) to "连接失败：${cs.message}"
+            else ->
+                androidx.compose.ui.graphics.Color(0xFF9E9E9E) to "未连接设备"
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(barColor)
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 3.dp),
+        ) {
+            androidx.compose.material3.Text(
+                barText,
+                color = androidx.compose.ui.graphics.Color.White,
+                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+            )
+        }
+        Box(Modifier.weight(1f)) {
         NavHost(navController = nav, startDestination = "connect") {
             composable("connect") {
                 ConnectScreen(vm, onBrowse = { nav.navigate("home") })
@@ -125,6 +157,16 @@ fun ProxPocketApp(vm: Pm3ViewModel) {
             composable("terminal") {
                 TerminalScreen(vm, onBack = { nav.popBackStack() })
             }
+            composable("sniff") {
+                SniffScreen(
+                    vm = vm,
+                    onBack = { nav.popBackStack() },
+                    onViewTrace = { nav.navigate("traceview") },
+                )
+            }
+            composable("traceview") {
+                TraceViewScreen(vm, onBack = { nav.popBackStack() })
+            }
             composable("ultralight") {
                 UltralightScreen(vm, onBack = { nav.popBackStack() })
             }
@@ -158,5 +200,6 @@ fun ProxPocketApp(vm: Pm3ViewModel) {
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
+        }
     }
 }

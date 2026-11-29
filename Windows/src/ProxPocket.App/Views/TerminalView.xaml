@@ -1,0 +1,53 @@
+<UserControl x:Class="ProxPocket.App.Views.TerminalView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="420" />
+            <ColumnDefinition Width="250" />
+        </Grid.ColumnDefinitions>
+
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="命令：" />
+                <TextBox x:Name="CommandBox" Grid.Column="1" Text="{Binding Command, UpdateSourceTrigger=PropertyChanged}"
+                         FontFamily="Consolas" KeyDown="CommandBox_KeyDown" />
+                <Button Grid.Column="2" Content="执行" Command="{Binding RunCommand}" FontWeight="Bold" />
+                <Button Grid.Column="3" Content="停止" Command="{Binding StopCommand}" />
+                <Button Grid.Column="4" Content="清空" Command="{Binding ClearCommand}" />
+            </Grid>
+            <ListBox Grid.Row="1" Margin="0,6,0,0" ItemsSource="{Binding Output}" FontFamily="Consolas" FontSize="12"
+                     Background="#FF232323" Foreground="#FFD8E4D8" BorderBrush="#FF555555"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Text}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Grid.Row="2" Margin="0,6,0,0" Text="{Binding Status}" TextWrapping="Wrap" Foreground="#FF404040" />
+        </Grid>
+
+        <DockPanel Grid.Column="1" Margin="8,0,0,0" LastChildFill="True">
+            <GroupBox DockPanel.Dock="Top" Header="常用命令">
+                <ListBox ItemsSource="{Binding Quick}" FontSize="11" MouseDoubleClick="Quick_MouseDoubleClick" />
+            </GroupBox>
+            <GroupBox Header="历史">
+                <ListBox ItemsSource="{Binding History}" FontFamily="Consolas" FontSize="11"
+                         MouseDoubleClick="History_MouseDoubleClick" />
+            </GroupBox>
+        </DockPanel>
+    </Grid>
+</UserControl>

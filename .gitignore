@@ -22,7 +22,19 @@ third_party/proxmark3/
 third_party/pm3-fw/
 
 # 密钥源文件（App 内嵌合并后的字典位于 app/src/main/assets/pm3/dictionaries）
-dictionaries/
+/dictionaries/
+
+# 本地测试卡数据与厂商手册
+testcard/
+TD5322A*.pdf
+
+# Windows 桌面端：本机工具链、构建产物、运行日志与参考截图
+Windows/.dotnet/
+Windows/publish/
+Windows/**/bin/
+Windows/**/obj/
+Windows/pm3log.txt
+Windows/屏幕截图*.png
 
 # 硬件实拍（见 PM3Max-OpenFW 仓库 hardware/）
 IMG*.jpg

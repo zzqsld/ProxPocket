@@ -2,6 +2,12 @@ package com.proxpocket.app
 
 import android.app.Application
 import android.app.PendingIntent
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -17,9 +23,14 @@ import com.proxpocket.app.pm3.DumpFile
 import com.proxpocket.app.pm3.MfcDump
 import com.proxpocket.app.pm3.Pm3Core
 import com.proxpocket.app.pm3.TransitCard
+import com.proxpocket.app.usb.BluetoothLeUartLink
+import com.proxpocket.app.usb.BluetoothSppLink
+import com.proxpocket.app.usb.Pm3ByteLink
 import com.proxpocket.app.usb.Pm3Bridge
 import com.proxpocket.app.usb.UsbCdcDevice
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +53,15 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         val device: UsbDevice,
     )
 
+    enum class BluetoothMode { BLE, SPP }
+
+    data class BluetoothDeviceItem(
+        val name: String,
+        val address: String,
+        val mode: BluetoothMode,
+        val device: BluetoothDevice,
+    )
+
     sealed class ConnState {
         data object Disconnected : ConnState()
         data object Connecting : ConnState()
@@ -50,9 +70,19 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val usbManager = app.getSystemService(Context.USB_SERVICE) as UsbManager
+    private val bluetoothAdapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
 
     private val _devices = MutableStateFlow<List<UsbDeviceItem>>(emptyList())
     val devices: StateFlow<List<UsbDeviceItem>> = _devices.asStateFlow()
+
+    private val _sppDevices = MutableStateFlow<List<BluetoothDeviceItem>>(emptyList())
+    val sppDevices: StateFlow<List<BluetoothDeviceItem>> = _sppDevices.asStateFlow()
+
+    private val _bleDevices = MutableStateFlow<List<BluetoothDeviceItem>>(emptyList())
+    val bleDevices: StateFlow<List<BluetoothDeviceItem>> = _bleDevices.asStateFlow()
+
+    private val _bluetoothMessage = MutableStateFlow("蓝牙尚未扫描")
+    val bluetoothMessage: StateFlow<String> = _bluetoothMessage.asStateFlow()
 
     private val _connState = MutableStateFlow<ConnState>(ConnState.Disconnected)
     val connState: StateFlow<ConnState> = _connState.asStateFlow()
@@ -102,6 +132,115 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         _dumpFiles.value = com.proxpocket.app.pm3.DumpFile.scan(
             getApplication<Application>().filesDir
         )
+    }
+
+    /** 最近一次解析出的嗅探轨迹帧（可视化页展示），空列表=未解析 */
+    private val _traceFrames = MutableStateFlow<List<com.proxpocket.app.pm3.TraceParser.Frame>>(emptyList())
+    val traceFrames: StateFlow<List<com.proxpocket.app.pm3.TraceParser.Frame>> = _traceFrames.asStateFlow()
+
+    /** 可视化页标题（用的哪条 list 命令） */
+    private val _traceTitle = MutableStateFlow("")
+    val traceTitle: StateFlow<String> = _traceTitle.asStateFlow()
+
+    /** 读取并解析轨迹；解析到帧返回 true（界面跳转可视化），否则 false 且提示看终端 */
+    suspend fun viewTrace(cmd: String, title: String): Boolean {
+        if (!requireConnection()) return false
+        val out = execAsync(cmd)
+        val frames = com.proxpocket.app.pm3.TraceParser.parse(out)
+        _traceFrames.value = frames
+        _traceTitle.value = title
+        if (frames.isEmpty()) {
+            _notice.value = "没有解析到轨迹数据，可在终端页查看原始输出"
+        }
+        return frames.isNotEmpty()
+    }
+
+    /**
+     * 读卡器攻击（mfkey32）：设备伪装成 UID 指定的 M1 卡，
+     * 真读卡器来认证时记录 nr/ar，按设备按钮结束后客户端反推出读卡器用的密钥。
+     * -i 让命令保持到按钮按下才返回，密钥打在输出里。
+     */
+    fun readerAttack(uid: String) {
+        if (!requireConnection()) return
+        if (_busy.value) return
+        viewModelScope.launch {
+            _notice.value = "伪装卡片中…把设备贴到真读卡器上让它读，读完按设备按钮结束"
+            val out = execAsync("hf mf sim --1k -u $uid -i -x")
+            when {
+                out.contains("Reader is trying authenticate") ->
+                    _notice.value = "已算出读卡器密钥，见终端日志"
+                out.startsWith("!!") || out.contains("[!]") ->
+                    _notice.value = "攻击失败，详情见终端日志"
+                else ->
+                    _notice.value = "模拟结束；没算出密钥的话，多让读卡器刷几次再按按钮"
+            }
+        }
+    }
+
+    /** 正在进行的设备侧嗅探（协议标签），null 表示未在嗅探 */
+    private val _sniffTarget = MutableStateFlow<String?>(null)
+    val sniffTarget: StateFlow<String?> = _sniffTarget.asStateFlow()
+
+    /** filesDir 中的 trace 抓包文件（嗅探管理页） */
+    private val _traceFiles = MutableStateFlow<List<File>>(emptyList())
+    val traceFiles: StateFlow<List<File>> = _traceFiles.asStateFlow()
+
+    fun refreshTraceFiles() {
+        _traceFiles.value = getApplication<Application>().filesDir
+            .listFiles { f -> f.isFile && f.extension.equals("trace", true) }
+            ?.sortedByDescending { it.lastModified() } ?: emptyList()
+    }
+
+    /**
+     * 设备侧嗅探：命令在 ARM 上阻塞运行直到按设备按钮停止。
+     * 期间手机可以断开蓝牙去现场（设备保持通电，trace 保留在 RAM），
+     * 回来后重新连接再「读取结果」。
+     */
+    fun startSniff(cmd: String, label: String) {
+        if (!requireConnection()) return
+        if (_busy.value) return
+        _busy.value = true
+        _sniffTarget.value = label
+        viewModelScope.launch {
+            try {
+                appendLog("pm3 --> $cmd")
+                val out = withContext(Dispatchers.IO) { execLocked(cmd) }
+                appendLog(out.trimEnd())
+                when {
+                    out.startsWith("!!") || out.contains("[!]") -> {
+                        _sniffTarget.value = null
+                        _notice.value = "嗅探中断（蓝牙断开不影响设备侧嗅探，保持通电即可）"
+                    }
+                    // 设备转入后台嗅探、客户端提前返回：保留提示卡直到读取结果
+                    out.contains("button to abort", true) ->
+                        _notice.value = "设备正在嗅探中…按设备按钮停止后点「读取结果」"
+                    else -> {
+                        _sniffTarget.value = null
+                        _notice.value = "嗅探已停止，点「读取结果」查看抓到的数据"
+                    }
+                }
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    /** 把设备 RAM 中的 trace 保存成手机上的 .trace 文件 */
+    fun saveTrace() {
+        if (!requireConnection()) return
+        val name = "trace-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+            .format(java.util.Date())
+        exec("trace save -f $name")
+    }
+
+    fun loadTrace(file: File) {
+        exec("trace load -f ${file.nameWithoutExtension}")
+    }
+
+    fun deleteTrace(file: File) {
+        file.delete()
+        refreshTraceFiles()
+        appendLog("[=] 已删除 ${file.name}")
     }
 
     suspend fun saveDumpEdits(
@@ -199,11 +338,14 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.getOrNull()
 
-    private var usb: UsbCdcDevice? = null
+    private var link: Pm3ByteLink? = null
     private var bridge: Pm3Bridge? = null
     private var handle = 0L
     private var pendingDevice: UsbDevice? = null
     private var activeUsbDeviceName: String? = null
+    private var bleScanner: BluetoothLeScanner? = null
+    private var bleScanCallback: ScanCallback? = null
+    private var bleScanJob: Job? = null
     private val cmdMutex = Mutex()
     @Volatile
     private var nativeReady = false
@@ -266,10 +408,12 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshDevices()
         refreshDumpFiles()
+        refreshTraceFiles()
     }
 
     override fun onCleared() {
         getApplication<Application>().unregisterReceiver(permissionReceiver)
+        stopBluetoothLeScan()
         disconnectInternal()
         super.onCleared()
     }
@@ -286,6 +430,116 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         _devices.value = list
+    }
+
+    fun refreshBluetoothDevices() {
+        val adapter = bluetoothAdapter
+        if (adapter == null) {
+            _sppDevices.value = emptyList()
+            _bluetoothMessage.value = "此设备不支持蓝牙"
+            return
+        }
+        try {
+            if (!adapter.isEnabled) {
+                _bluetoothMessage.value = "请先在系统设置中开启蓝牙"
+                _sppDevices.value = emptyList()
+                return
+            }
+            _sppDevices.value = adapter.bondedDevices
+                .filter { it.type != BluetoothDevice.DEVICE_TYPE_LE }
+                .map { device ->
+                    BluetoothDeviceItem(
+                        name = device.name?.takeIf(String::isNotBlank) ?: "未命名蓝牙设备",
+                        address = device.address,
+                        mode = BluetoothMode.SPP,
+                        device = device,
+                    )
+                }
+                .sortedBy { it.name.lowercase() }
+            _bluetoothMessage.value = "SPP 列表来自已配对设备；BLE 请扫描附近模块"
+        } catch (ex: SecurityException) {
+            _bluetoothMessage.value = "缺少蓝牙连接权限：${ex.message ?: "请授予权限后刷新"}"
+        }
+    }
+
+    fun scanBluetoothLe() {
+        stopBluetoothLeScan()
+        val scanner = try {
+            bluetoothAdapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
+        } catch (ex: SecurityException) {
+            _bluetoothMessage.value = "缺少蓝牙扫描权限：${ex.message ?: "请授予权限后重试"}"
+            null
+        }
+        if (scanner == null) {
+            if (_bluetoothMessage.value == "蓝牙尚未扫描") {
+                _bluetoothMessage.value = "无法启动 BLE 扫描；请确认蓝牙已开启并已授予权限"
+            }
+            return
+        }
+
+        _bleDevices.value = emptyList()
+        _bluetoothMessage.value = "正在扫描附近 BLE 设备（约 15 秒）…"
+        val found = linkedMapOf<String, BluetoothDeviceItem>()
+        val callback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                val device = result.device
+                val item = BluetoothDeviceItem(
+                    name = device.name?.takeIf(String::isNotBlank) ?: result.scanRecord?.deviceName ?: "未命名 BLE 设备",
+                    address = device.address,
+                    mode = BluetoothMode.BLE,
+                    device = device,
+                )
+                found[item.address] = item
+                _bleDevices.value = found.values.sortedBy { it.name.lowercase() }.take(MAX_BLE_RESULTS)
+            }
+
+            override fun onBatchScanResults(results: MutableList<ScanResult>) {
+                results.forEach { onScanResult(0, it) }
+            }
+
+            override fun onScanFailed(errorCode: Int) {
+                _bluetoothMessage.value = "BLE 扫描失败 ($errorCode)"
+                stopBluetoothLeScan()
+            }
+        }
+        try {
+            scanner.startScan(
+                null,
+                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
+                callback,
+            )
+            bleScanner = scanner
+            bleScanCallback = callback
+            bleScanJob = viewModelScope.launch {
+                delay(BLE_SCAN_DURATION_MS)
+                stopBluetoothLeScan()
+                _bluetoothMessage.value = if (_bleDevices.value.isEmpty()) {
+                    "未发现 BLE 设备；确认模块已上电且处于 BLE 从机/广播模式"
+                } else {
+                    "BLE 扫描完成：发现 ${_bleDevices.value.size} 个设备"
+                }
+            }
+        } catch (ex: SecurityException) {
+            _bluetoothMessage.value = "缺少蓝牙扫描权限：${ex.message ?: "请授予权限后重试"}"
+        } catch (ex: IllegalStateException) {
+            _bluetoothMessage.value = "BLE 扫描无法启动：${ex.message ?: "蓝牙状态异常"}"
+        }
+    }
+
+    private fun stopBluetoothLeScan() {
+        bleScanJob?.cancel()
+        bleScanJob = null
+        val scanner = bleScanner
+        val callback = bleScanCallback
+        if (scanner != null && callback != null) {
+            try {
+                scanner.stopScan(callback)
+            } catch (ex: SecurityException) {
+                _bluetoothMessage.value = "停止 BLE 扫描失败：${ex.message ?: "缺少蓝牙权限"}"
+            }
+        }
+        bleScanner = null
+        bleScanCallback = null
     }
 
     fun connect(item: UsbDeviceItem) {
@@ -306,6 +560,44 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun connectBluetooth(item: BluetoothDeviceItem) {
+        if (_connState.value is ConnState.Connecting) return
+        stopBluetoothLeScan()
+        clearCardState()
+        _connState.value = ConnState.Connecting
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    withTimeout(60_000) {
+                        disconnectInternal()
+                        val modeName = if (item.mode == BluetoothMode.BLE) "BLE" else "SPP"
+                        val displayName = "${item.name} ($modeName)"
+                        appendLog("[=] 正在连接蓝牙设备：$displayName")
+                        val bluetoothLink = when (item.mode) {
+                            BluetoothMode.BLE -> BluetoothLeUartLink.connect(getApplication(), item.device)
+                            BluetoothMode.SPP -> BluetoothSppLink.connect(item.device)
+                        }
+                        val version = openPm3Link(bluetoothLink)
+                        Triple(displayName, version, Unit)
+                    }
+                }
+            }
+            result.onSuccess { (name, version, _) ->
+                _connState.value = ConnState.Connected(name, version)
+                appendLog("[+] 设备已通过蓝牙连接: $name")
+            }.onFailure { ex ->
+                disconnectInternal()
+                val message = if (ex is kotlinx.coroutines.TimeoutCancellationException) {
+                    "蓝牙连接超时：检查模块是否已上电、处于从机广播模式，且 UART 已连接到 PM3"
+                } else {
+                    ex.message ?: "蓝牙连接失败"
+                }
+                _connState.value = ConnState.Error(message)
+                appendLog("[!] $message")
+            }
+        }
+    }
+
     private fun doConnect(device: UsbDevice) {
         _connState.value = ConnState.Connecting
         activeUsbDeviceName = device.deviceName
@@ -319,23 +611,7 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
                         appendLog("[=] 打开 USB 设备...")
                         val u = UsbCdcDevice(usbManager, device)
                         if (!u.open()) error("无法打开 USB 设备（检查 OTG 连接）")
-                        appendLog("[=] 启动数据桥...")
-                        val b = Pm3Bridge(u)
-                        val port = b.start()
-                        // 给 accept 线程一点启动时间
-                        Thread.sleep(200)
-                        appendLog("[=] 连接 pm3 核心 (tcp:127.0.0.1:$port)...")
-                        val h = Pm3Core.nativeOpen("tcp:127.0.0.1:$port")
-                        if (h == 0L) {
-                            b.close()
-                            u.close()
-                            error("pm3 客户端握手失败（协议不匹配？）")
-                        }
-                        usb = u
-                        bridge = b
-                        handle = h
-                        appendLog("[=] 读取设备信息...")
-                        val version = execLocked("hw version")
+                        val version = openPm3Link(u)
                         Triple(UsbCdcDevice.displayName(device), version, Unit)
                     }
                 }
@@ -353,6 +629,21 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun openPm3Link(byteLink: Pm3ByteLink): String {
+        link = byteLink
+        val dataBridge = Pm3Bridge(byteLink)
+        bridge = dataBridge
+        dataBridge.onLinkLost = { viewModelScope.launch { handleLinkLost() } }
+        val port = dataBridge.start()
+        Thread.sleep(200)
+        appendLog("[=] 连接 pm3 核心 (tcp:127.0.0.1:$port)...")
+        val nativeHandle = Pm3Core.nativeOpen("tcp:127.0.0.1:$port")
+        if (nativeHandle == 0L) error("pm3 客户端握手失败（设备透传模式或协议不匹配）")
+        handle = nativeHandle
+        appendLog("[=] 读取设备信息...")
+        return execLocked("hw version")
+    }
+
     fun disconnect() {
         disconnectInternal()
         _connState.value = ConnState.Disconnected
@@ -364,12 +655,39 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { Pm3Core.nativeClose(handle) }
             handle = 0L
         }
-        bridge?.close()
+        val activeBridge = bridge
         bridge = null
-        usb?.close()
-        usb = null
+        if (activeBridge != null) {
+            activeBridge.close()
+        } else {
+            runCatching { link?.close() }
+        }
+        link = null
         activeUsbDeviceName = null
         clearCardState()
+    }
+
+    /**
+     * 链路异常断开（蓝牙掉线 / USB 拔出）：
+     * 不调用 nativeClose——可能有命令正阻塞在该句柄上；
+     * 原生命理会因 socket 断开自行出错返回，句柄留给下次连接时回收。
+     * 设备侧正在进行的嗅探不受手机断连影响（保持通电即可）。
+     */
+    private fun handleLinkLost() {
+        if (handle == 0L && _connState.value !is ConnState.Connected) return
+        handle = 0L
+        val activeBridge = bridge
+        bridge = null
+        if (activeBridge != null) {
+            runCatching { activeBridge.close() }
+        } else {
+            runCatching { link?.close() }
+        }
+        link = null
+        activeUsbDeviceName = null
+        _connState.value = ConnState.Disconnected
+        appendLog("[!] 设备链路已断开")
+        _notice.value = "连接已断开；若设备正在嗅探，保持通电，重新连接后读取结果"
     }
 
     private fun clearCardState() {
@@ -391,17 +709,19 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         _busy.value = true
         viewModelScope.launch {
             try {
+                if (cmd.trim().lowercase().contains(" list")) _sniffTarget.value = null
                 clearCardStateForScan(cmd)
                 if (showInLog) appendLog("pm3 --> $cmd")
                 val out = withContext(Dispatchers.IO) { execLocked(cmd) }
                 if (showInLog) appendLog(out.trimEnd())
                 parseCardInfo(out)
                 parseLfInfo(out)
-                notifyResult(cmd, out)
-                if (out.contains("[!]") || out.startsWith("!!")) {
+                val handled = notifyResult(cmd, out)
+                if (!handled && (out.contains("[!]") || out.startsWith("!!"))) {
                     _notice.value = "执行未成功，详情见终端日志"
                 }
                 refreshDumpFiles()
+                refreshTraceFiles()
             } finally {
                 _busy.value = false
             }
@@ -424,6 +744,7 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
             parseLfInfo(out)
             notifyResult(cmd, out)
             refreshDumpFiles()
+            refreshTraceFiles()
             out
         } finally {
             _busy.value = false
@@ -435,8 +756,7 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         if (normalized.startsWith("hf search") ||
             normalized.startsWith("hf 14a info") ||
             normalized.startsWith("hf 14a reader") ||
-            normalized.startsWith("hf mf info") ||
-            normalized.startsWith("hf mf autopwn")
+            normalized.startsWith("hf mf info")
         ) {
             _cardInfo.value = emptyMap()
         }
@@ -453,6 +773,19 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
             return false
         }
         return true
+    }
+
+    /**
+     * 读卡类型：先跑最快的 hf 14a reader（M1/Ultralight/CPU 卡都是 14A，占绝大多数），
+     * 没读到卡片再跑完整 hf search（依次试 14B/15693/FeliCa/iCLASS 等，较慢）。
+     */
+    fun readCardType() {
+        viewModelScope.launch {
+            if (!requireConnection()) return@launch
+            val r = execAsync("hf 14a reader")
+            if (Regex("""UID\s*:""", RegexOption.IGNORE_CASE).containsMatchIn(r)) return@launch
+            execAsync("hf search")
+        }
     }
 
     /**
@@ -855,8 +1188,8 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 命令完成后检查结果，给 UI 发一次性 Toast 提示 */
-    private fun notifyResult(cmd: String, out: String) {
+    /** 命令完成后检查结果，给 UI 发一次性 Toast 提示；返回 true 表示已给出明确结论 */
+    private fun notifyResult(cmd: String, out: String): Boolean {
         val uid = _cardInfo.value["UID"]
         when {
             // autopwn 解卡完成（密钥+dump 都已保存）
@@ -877,12 +1210,16 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
             cmd.startsWith("lf search") && _lfInfo.value["ID"] != null -> {
                 _notice.value = "读到低频卡：${_lfInfo.value["TYPE"] ?: ""} ID ${_lfInfo.value["ID"]}"
             }
+            else -> return false
         }
+        return true
     }
 
     companion object {
         private const val TAG = "Pm3ViewModel"
         private const val MAX_LOG_LINES = 2000
+        private const val MAX_BLE_RESULTS = 40
+        private const val BLE_SCAN_DURATION_MS = 15_000L
         private const val ACTION_USB_PERMISSION = "com.proxpocket.app.USB_PERMISSION"
     }
 }

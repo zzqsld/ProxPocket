@@ -1,0 +1,185 @@
+<UserControl x:Class="ProxPocket.App.Views.LowFrequencyView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="380" />
+            <ColumnDefinition Width="*" MinWidth="320" />
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <GroupBox Header="复制门禁卡（两步完成）">
+                    <StackPanel>
+                        <TextBlock Text="{Binding FlowStatus}" TextWrapping="Wrap" Margin="4,2,4,4"
+                                   FontWeight="Bold" Foreground="#FF1F4E79" />
+                        <UniformGrid Columns="2" Margin="0,2">
+                            <Button Content="一键读取" Command="{Binding OneClickReadCommand}" Margin="0,0,2,0"
+                                    ToolTip="lf search 自动识别。把旧门禁卡平贴在低频天线（大线圈）上再点。" />
+                            <Button Content="一键写入" Command="{Binding OneClickWriteCommand}" Margin="2,0,0,0"
+                                    ToolTip="把刚读到的卡号写进 T5577 白卡。先把旧卡拿开、换上白卡再点。" />
+                        </UniformGrid>
+                        <TextBlock Text="{Binding Detected}" TextWrapping="Wrap" Margin="4,4,4,0" FontWeight="Bold" />
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="低频操作">
+                    <UniformGrid Columns="2" Margin="0,2">
+                        <Button Content="读取 ID" Command="{Binding SearchCommand}" Margin="0,1,2,1"
+                                ToolTip="lf search：自动识别低频卡类型和卡号。读任何低频卡先点这个。" />
+                        <Button Content="检测 5577" Command="{Binding DetectCommand}" Margin="2,1,0,1"
+                                ToolTip="lf t55xx detect：确认放的是 T5577/T55xx 白卡，并自动配好读写参数。换新卡后先点它。" />
+                        <Button Content="读取配置" Command="{Binding InfoCommand}" Margin="0,1,2,1"
+                                ToolTip="lf t55xx info：读配置块并解释（调制方式、速率、是否带密码）。读不动时先看这里。" />
+                        <Button Content="保存卡片数据" Command="{Binding DumpCommand}" Margin="2,1,0,1"
+                                ToolTip="lf t55xx dump：把整张卡的数据存成文件（bin/json），右侧最近文件列表里能找回。" />
+                        <Button Content="载入卡片数据" Command="{Binding RestoreCommand}" Margin="0,1,2,1"
+                                ToolTip="lf t55xx restore：选一个之前保存的 dump 文件，整张写回卡片。" />
+                        <Button Content="擦除卡片" Command="{Binding WipeCommand}" Margin="2,1,0,1"
+                                ToolTip="lf t55xx wipe：清空全部数据块并恢复默认配置。带密码的卡要先填密码。" />
+                        <Button Content="嗅探写卡密码" Command="{Binding SniffCommand}" Margin="0,1,2,1"
+                                ToolTip="lf t55xx sniff：把天线贴近写卡器和卡之间，抓取写卡器发的命令、密码和数据。" />
+                        <Button Content="批量写入表格" Command="{Binding WriteAllCommand}" Margin="2,1,0,1"
+                                ToolTip="把右侧表格里所有非空块写进卡片。写错块 0 可能锁死卡片。" />
+                    </UniformGrid>
+                </GroupBox>
+
+                <GroupBox Header="密码工具（带密码的 T55xx 白卡）">
+                    <StackPanel>
+                        <TextBlock TextWrapping="Wrap" Margin="4,2" Foreground="#FF8B3A3A"
+                                   Text="少数白卡设了密码：读、擦、写之前必须先在「当前密码」填对，否则全部失败。对没密码的卡尝试密码可能把它锁死，谨慎操作。" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="当前密码：" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding Password, UpdateSourceTrigger=PropertyChanged}" Margin="2,0"
+                                     ToolTip="4 字节（8 位十六进制），如 11223344。卡没密码时留空。" />
+                            <TextBlock Grid.Column="2" Text="新密码：" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            <TextBox Grid.Column="3" Text="{Binding NewPassword, UpdateSourceTrigger=PropertyChanged}" Margin="2,0"
+                                     ToolTip="「设置密码」用的新密码，4 字节。" />
+                        </Grid>
+                        <UniformGrid Columns="2" Margin="0,4,0,0">
+                            <Button Content="字典破解密码" Command="{Binding ChkPwdsCommand}" Margin="0,1,2,1"
+                                    ToolTip="lf t55xx chk：用自带密码字典挨个试，找到后自动填入密码框。" />
+                            <Button Content="修复乱码密码" Command="{Binding RecoverPwCommand}" Margin="2,1,0,1"
+                                    ToolTip="lf t55xx recoverpw：写卡器写乱的密码，在基准密码上逐位翻转找回。" />
+                            <Button Content="设置密码" Command="{Binding ProtectCommand}" Margin="0,1,2,1"
+                                    ToolTip="lf t55xx protect：给白卡设置/更换密码（填右边「新密码」），之后读、写、擦都要带密码。" />
+                            <Button Content="清除密码" Command="{Binding UnlockCommand}" Margin="2,1,0,1"
+                                    ToolTip="用当前密码读配置块、清掉密码位写回，卡片恢复无密码状态。" />
+                        </UniformGrid>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="爆破范围：" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding BruteStart, UpdateSourceTrigger=PropertyChanged}" Margin="2,0" />
+                            <TextBlock Grid.Column="2" Text="~ " VerticalAlignment="Center" />
+                            <TextBox Grid.Column="3" Text="{Binding BruteEnd, UpdateSourceTrigger=PropertyChanged}" Margin="2,0" />
+                            <Button Grid.Column="4" Content="爆破密码" Command="{Binding BruteForceCommand}" Margin="4,0,0,0"
+                                    ToolTip="lf t55xx bruteforce：在指定范围内逐个试，范围大时非常慢。" />
+                        </Grid>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="T55xx 高级（按块读写）">
+                    <StackPanel>
+                        <WrapPanel>
+                            <CheckBox Content="Page 1" IsChecked="{Binding Page1}" Margin="0,0,10,0" />
+                            <CheckBox Content="尝试全部下行速率" IsChecked="{Binding AllDownlink}" />
+                        </WrapPanel>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="50" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="块号：" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding TargetBlock, UpdateSourceTrigger=PropertyChanged}" Margin="2,0" />
+                            <TextBlock Grid.Column="2" Text="数据：" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            <TextBox Grid.Column="3" Text="{Binding BlockData, UpdateSourceTrigger=PropertyChanged}" Margin="2,0" />
+                            <Button Grid.Column="4" Content="读块" Command="{Binding ReadBlockCommand}" Margin="4,0,2,0" />
+                            <Button Grid.Column="5" Content="写块" Command="{Binding WriteBlockCommand}" />
+                        </Grid>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="EM4100 高级（手动填卡号）">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="卡号(10位)：" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding EmId, UpdateSourceTrigger=PropertyChanged}" Margin="2,0" />
+                        </Grid>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="60" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="时钟：" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding ClockText, UpdateSourceTrigger=PropertyChanged}" Margin="2,0"
+                                     ToolTip="EM4100 标准是 64，老白卡不认改 32。" />
+                            <TextBlock Grid.Column="2" Text="目标：" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            <ComboBox Grid.Column="3" IsEditable="True" ItemsSource="{Binding Targets}" Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" Margin="2,0" />
+                        </Grid>
+                        <UniformGrid Columns="2" Margin="0,4,0,0">
+                            <Button Content="克隆到标签" Command="{Binding CloneEmCommand}" Margin="0,0,2,0" />
+                            <Button Content="模拟 EM4100" Command="{Binding SimEmCommand}" />
+                        </UniformGrid>
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Column="1" Margin="8,0,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Style="{StaticResource Section}" Text="T55xx 数据块（块 0 是配置块，写错可能锁死）" />
+            <DataGrid HorizontalScrollBarVisibility="Auto" Grid.Row="1" ItemsSource="{Binding Blocks}" AutoGenerateColumns="False" CanUserAddRows="False"
+                      HeadersVisibility="Column" FontFamily="Consolas" FontSize="13" MaxHeight="220">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="块" Binding="{Binding Label}" IsReadOnly="True" Width="50" />
+                    <DataGridTextColumn Header="数据(4字节)" Binding="{Binding Data, UpdateSourceTrigger=PropertyChanged}" Width="180" />
+                    <DataGridTextColumn Header="结果" Binding="{Binding Lock}" IsReadOnly="True" Width="70" />
+                </DataGrid.Columns>
+            </DataGrid>
+            <GroupBox Grid.Row="2" Header="常见卡片说明（术语翻译）" Margin="0,8,0,0">
+                <StackPanel Margin="4">
+                    <TextBlock TextWrapping="Wrap" Margin="0,2"
+                               Text="T5577 / T55xx：最常见的可重复擦写空白卡，网上买的“复制卡/白卡”基本都是它。复制门禁卡就是往它里面写。" />
+                    <TextBlock TextWrapping="Wrap" Margin="0,2"
+                               Text="EM4100（ID 卡）：最常见的老式门禁扣卡，里面只存一个卡号，本身不能改。复制方法 = 读出卡号 → 写进 T5577 白卡，上面一键流程干的就是这个。" />
+                    <TextBlock TextWrapping="Wrap" Margin="0,2"
+                               Text="HID Prox：国外办公楼常见的门禁卡，也能复制到 T5577，但要用高级工具手动操作。" />
+                    <TextBlock TextWrapping="Wrap" Margin="0,2"
+                               Text="带密码的白卡：少数 T5577 设了密码，读、擦、写之前要在左边密码工具里填对密码，否则全部失败。" />
+                </StackPanel>
+            </GroupBox>
+            <StackPanel Grid.Row="3" Margin="0,8,0,0">
+                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="#FF404040" />
+                <Button Content="刷新最近低频文件" Command="{Binding RefreshFilesCommand}" HorizontalAlignment="Left" Margin="0,8,0,4" />
+                <ListBox ItemsSource="{Binding RecentFiles}" FontSize="11" MaxHeight="160" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

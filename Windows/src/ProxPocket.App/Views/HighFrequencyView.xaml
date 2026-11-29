@@ -1,0 +1,269 @@
+<UserControl x:Class="ProxPocket.App.Views.HighFrequencyView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="330" />
+            <ColumnDefinition Width="*" MinWidth="360" />
+            <ColumnDefinition Width="190" />
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <GroupBox Header="卡片信息">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="型号：" />
+                            <ComboBox Grid.Column="1" Text="{Binding CardSize, UpdateSourceTrigger=PropertyChanged}" IsEditable="True">
+                                <ComboBoxItem Content="1K" />
+                                <ComboBoxItem Content="2K" />
+                                <ComboBoxItem Content="4K" />
+                                <ComboBoxItem Content="Mini" />
+                            </ComboBox>
+                            <TextBlock Grid.Column="2" Text="UID：" Margin="8,0,0,0" />
+                            <TextBox Grid.Column="3" Text="{Binding Uid, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="ATQA：" />
+                            <TextBox Grid.Column="1" Text="{Binding Atqa, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Text="SAK：" Margin="8,0,0,0" />
+                            <TextBox Grid.Column="3" Text="{Binding Sak, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="常用功能区">
+                    <StackPanel>
+                        <UniformGrid Columns="3">
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="读卡类型" Command="{Binding ReadTypeCommand}"
+                                    ToolTip="跑 hf search：依次探测 ISO14443-A/B、ISO15693、FeliCa、iCLASS、Topaz、LEGIC 等 13.56 MHz 卡型，只识别类型和 UID，不读数据块、不解密。同频非 M1 卡会提示去对应页面。" />
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="字典扫描" Command="{Binding DictScanCommand}" />
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="暴力破解" Command="{Binding BruteForceCommand}"
+                                    ToolTip="按模式在本地生成大量候选密钥（顺序段、日期、手机号、顺子重复等），分批用 hf mf fchk 快速校验。赌的是密钥有规律；全随机的卡碰不中。进度和命中见「解密状态」。" />
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="一键解析" Command="{Binding AutoPwnCommand}"
+                                    ToolTip="分级自动解密，按代价从低到高逐级尝试：hf mf info 分类 → 魔法卡（Gen1a）免密钥直读 → 默认密钥/本地密钥库 → 后门密钥直读（全加密也能读） → 静态 nonce 恢复 → 逐扇区 nested → FM11RF08S SEn → 弱 KDF 爆破 → darkside → 生成 dump。后门密钥未知时先用 nested --tc 4 反推。每步状态和用时见「解密步骤」。整本字典太慢，请用「字典扫描」。" />
+                        </UniformGrid>
+                        <UniformGrid Columns="3">
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="Nested" Command="{Binding NestedCommand}" />
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="HardNested" Command="{Binding HardNestedCommand}" />
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="模拟卡片" Command="{Binding SimulateFromDumpCommand}" />
+                        </UniformGrid>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="附加密钥：" />
+                            <TextBox Grid.Column="1" Text="{Binding CustomKey, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="只填一个 6 字节密钥，作为 chk/autopwn 的 -k 参数" />
+                        </Grid>
+                        <UniformGrid Columns="3" Margin="0,4,0,0">
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="知一求全"
+                                    Command="{Binding SeedUnlockCommand}"
+                                    ToolTip="手里有至少一把已知密钥（出厂密钥/之前解出的/别处抄的）时用它级联破解：弹窗里输入密钥、块号和类型，确认后开始。这条路线不需要卡片有漏洞。" />
+                        </UniformGrid>
+                        <CheckBox Margin="0,4,0,0" Content="临时禁用卡号历史密钥（重启软件后恢复）"
+                                  IsChecked="{Binding DisableCardHistoryKeys}"
+                                  ToolTip="这张卡之前解出过密钥、已经记入卡号字典。勾选后本次不再使用这些旧密钥，从头走完整破解流程；只在本次软件运行期间有效，不修改、不删除历史记录。" />
+                        <WrapPanel Margin="0,4,0,0">
+                            <CheckBox Content="Key A" IsChecked="{Binding UseKeyA}" />
+                            <CheckBox Content="Key B" IsChecked="{Binding UseKeyB}" />
+                            <CheckBox Content="写入模拟器" IsChecked="{Binding FillEmulator}" />
+                            <CheckBox Content="跳过默认密钥" IsChecked="{Binding SkipDefaultKeys}" />
+                        </WrapPanel>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="限定块：" />
+                            <TextBox Grid.Column="1" Text="{Binding TargetBlock, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Text="留空 = 全部扇区" Margin="8,0,0,0" Foreground="#FF606060" />
+                        </Grid>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="整卡写入">
+                    <StackPanel>
+                        <UniformGrid Columns="2">
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="整卡写入"
+                                    Command="{Binding WriteWholeCardCommand}"
+                                    ToolTip="把当前载入的 dump 逐块写回卡片（数据块 + 密钥块）。先「载入 dump」或把文件拖进右侧数据区，放上目标卡再点。目标卡需是默认密钥的空白/已格式化卡。" />
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="格式化清卡"
+                                    Command="{Binding FormatCardCommand}"
+                                    ToolTip="有密钥的扇区：数据块清零、密钥重置回默认 FFFFFFFFFFFF。跳过卡号和没密钥的扇区。" />
+                        </UniformGrid>
+                        <CheckBox Margin="2,4,0,0" Content="写入 0 扇区（卡号）—— 仅 UID/CUID 克隆卡可写"
+                                  IsChecked="{Binding IncludeBlockZero}"
+                                  ToolTip="勾选后块 0（卡号）一起写：UID/CUID 克隆卡能写进，即改卡号；普通 M1 写不进会自动跳过。劣质 CUID 写块 0 可能变砖，确认卡片质量再勾。" />
+                        <UniformGrid Columns="2" Margin="0,4,0,0">
+                            <Button Style="{StaticResource CompactFeatureButton}" Content="UID 改卡号"
+                                    Command="{Binding SetUidCommand}"
+                                    ToolTip="gen1a UID 魔术卡专用：用后门指令把卡号改成「卡片信息」里填的 UID（4 字节）。" />
+                        </UniformGrid>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="解密状态">
+                    <StackPanel>
+                        <TextBlock Text="{Binding LiveStatus}" FontWeight="Bold" Foreground="#FF1F4E79"
+                                   TextWrapping="Wrap" Margin="0,0,0,4" />
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding CardClass}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#FF2E6B2E" />
+                            <Button Grid.Column="1" Content="取消" Command="{Binding CancelUnlockCommand}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="顺序：识别 → 魔法卡直读 → 默认密钥 → 后门直读 → 静态 nonce → nested → SEn → 弱 KDF 爆破 → darkside → 整本字典 → dump。Gen1a 魔法卡和带后门的卡（含全加密）不必逐扇区破解；后门只报「detected but unknown」时会先用 nested --tc 4 反推后门密钥。" />
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="Nested / HardNested 参数">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="60" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="60" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="已知密钥块：" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding NestedInputBlock, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="目标块：" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NestedTargetBlock, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="目标已知密钥：" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding KnownTargetKey, UpdateSourceTrigger=PropertyChanged}" />
+                        <CheckBox Grid.Row="0" Grid.Column="2" Content="输入用 Key A" IsChecked="{Binding UseKeyA}" />
+                        <CheckBox Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Content="目标找 Key A" IsChecked="{Binding NestedTargetA}" />
+                    </Grid>
+                </GroupBox>
+
+                <GroupBox Header="写卡功能区">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Key A：" />
+                            <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding KeyA, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Key B：" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding KeyB, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="目标块：" />
+                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding TargetBlock, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                        <UniformGrid Columns="2">
+                            <Button Content="写入选中扇区 trailer" Command="{Binding WriteSectorTrailerCommand}" />
+                            <Button Content="读取选中扇区 trailer" Command="{Binding ReadSelectedBlockCommand}" />
+                        </UniformGrid>
+                        <WrapPanel Margin="0,4,0,0">
+                            <CheckBox Content="允许 --force 写死 UID 块" IsChecked="{Binding ForceWrite}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Column="1" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="110" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="210" MinHeight="80" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="#FF1E1E1E" Padding="6,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Foreground="#FFE8E8E8" TextTrimming="CharacterEllipsis">
+                            <Run Text="当前 dump：" /><Run Text="{Binding CurrentDumpFile}" />
+                        </TextBlock>
+                        <TextBlock Foreground="#FF9FD09F" TextTrimming="CharacterEllipsis" Text="{Binding DumpInfo}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="同步当前卡片" Command="{Binding SyncCardCommand}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <DataGrid HorizontalScrollBarVisibility="Auto" Grid.Row="1" Margin="0,6,0,0" ItemsSource="{Binding Sectors}"
+                      SelectedItem="{Binding SelectedSector, Mode=TwoWay}"
+                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      HeadersVisibility="Column"
+                      FontFamily="Consolas" FontSize="13">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="扇区" Binding="{Binding Label}" IsReadOnly="True" Width="46" />
+                    <DataGridTextColumn Header="Akey (A密码)" Binding="{Binding KeyA, UpdateSourceTrigger=PropertyChanged}" Width="120" />
+                    <DataGridTextColumn Header="控制位" Binding="{Binding Access, UpdateSourceTrigger=PropertyChanged}" Width="88" />
+                    <DataGridTextColumn Header="Bkey (B密码)" Binding="{Binding KeyB, UpdateSourceTrigger=PropertyChanged}" Width="120" />
+                    <DataGridTextColumn Header="状态" Binding="{Binding Status}" IsReadOnly="True" Width="72" />
+                    <DataGridTextColumn Header="密钥掩码" Binding="{Binding KeyMask}" IsReadOnly="True" Width="150" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <GridSplitter Grid.Row="2" Height="5" HorizontalAlignment="Stretch" Background="#FFB8B8AE" />
+
+            <DataGrid HorizontalScrollBarVisibility="Auto" Grid.Row="3" ItemsSource="{Binding DumpBlocks}"
+                      AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                      HeadersVisibility="Column" FontFamily="Consolas" FontSize="12">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="块" Binding="{Binding Label}" Width="48" />
+                    <DataGridTextColumn Header="位置" Binding="{Binding Note}" Width="112" />
+                    <DataGridTextColumn Header="数据" Binding="{Binding Data}" Width="262" />
+                    <DataGridTextColumn Header="字符" Binding="{Binding Ascii}" Width="150" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock Grid.Row="4" Margin="0,6,0,0" Text="{Binding Status}" TextWrapping="Wrap" Foreground="#FF404040" />
+        </Grid>
+
+        <DockPanel Grid.Column="2" LastChildFill="True" Margin="8,0,0,0">
+            <StackPanel DockPanel.Dock="Top">
+                <Button Content="载入 dump" Command="{Binding LoadFileCommand}" />
+                <Button Content="保存 dump" Command="{Binding SaveFileCommand}" />
+                <Button Content="读取卡片 dump" Command="{Binding DumpCommand}" />
+                <Button Content="整卡写入" Command="{Binding WriteWholeCardCommand}" />
+                <Button Content="刷新最近文件" Command="{Binding ReloadRecentFilesCommand}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <TextBlock Text="字典文件：" />
+                <ComboBox ItemsSource="{Binding DictionaryFiles}" Text="{Binding DictionaryFileName, UpdateSourceTrigger=PropertyChanged}"
+                          IsEditable="True" />
+                <Button Content="刷新字典" Command="{Binding RefreshDictionariesCommand}" Margin="0,4,0,0" />
+            </StackPanel>
+            <GroupBox Header="最近输出" Margin="0,8,0,0">
+                <ListBox ItemsSource="{Binding RecentFiles}" FontSize="11"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+            </GroupBox>
+        </DockPanel>
+    </Grid>
+</UserControl>
