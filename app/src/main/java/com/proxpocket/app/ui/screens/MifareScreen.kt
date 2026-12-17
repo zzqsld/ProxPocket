@@ -45,7 +45,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.proxpocket.app.Pm3ViewModel
 import com.proxpocket.app.pm3.DumpFile
-import com.proxpocket.app.pm3.MfcDump
 import com.proxpocket.app.ui.CardInfoHeader
 import com.proxpocket.app.ui.TerminalView
 import com.proxpocket.app.ui.ToolButton
@@ -579,49 +578,6 @@ private fun MfToolsTab(vm: Pm3ViewModel, busy: Boolean, targetUid: String?) {
     }
 }
 
-/** 用 dump 文件 restore 到卡片；useKeyAuth=true 时用配套密钥文件认证（写有密卡） */
-private fun restoreToCard(vm: Pm3ViewModel, dump: DumpFile, useKeyAuth: Boolean) {
-    val dumpPath = dump.file.absolutePath
-    val uidArg = dump.uid?.let { "--uid $it" } ?: ""
-    val cmd = buildString {
-        append("hf mf restore --1k $uidArg -f \"$dumpPath\"")
-        if (useKeyAuth) {
-            val keyFile = dump.uid?.let { uid ->
-                dump.file.parentFile?.listFiles()?.firstOrNull {
-                    it.name.startsWith("hf-mf-$uid-key") && it.extension == "bin"
-                }
-            }
-            if (keyFile != null) {
-                append(" -k \"${keyFile.absolutePath}\" --ka")
-            }
-        }
-    }
-    vm.exec(cmd)
-}
-
-/** 校验 dump 块 0 的卡号 BCC，不符时返回说明文本；无法解析或校验正常返回 null */
-private fun bccProblem(dump: DumpFile): String? {
-    val blocks = MfcDump.parse(dump.file) ?: return null
-    val b0 = blocks.firstOrNull { it.blockNumber == 0 } ?: return null
-    val info = MfcDump.checkBcc(b0.data) ?: return null
-    if (info.ok) return null
-    val uidHex = b0.data.copyOfRange(0, 4).joinToString("") { "%02X".format(it) }
-    return "dump 文件块 0 的卡号 $uidHex 与 BCC 校验不符：文件里是 %02X，按卡号算出应为 %02X。"
-        .format(info.actual, info.expected)
-}
-
-/** 把 dump 文件块 0 的 BCC 修复为按卡号算出的正确值并写回文件；无需修复或无法解析返回 false */
-private fun fixBlock0Bcc(dump: DumpFile): Boolean {
-    val blocks = MfcDump.parse(dump.file) ?: return false
-    val b0 = blocks.firstOrNull { it.blockNumber == 0 } ?: return false
-    val info = MfcDump.checkBcc(b0.data) ?: return false
-    if (info.ok) return false
-    b0.data[4] = info.expected.toByte()
-    val asEml = dump.file.extension.equals("eml", true)
-    dump.file.writeBytes(MfcDump.encode(blocks, asEml))
-    return true
-}
-
 /** 知一求全：输入已知密钥，自动破解其余密钥并读取整卡 */
 @Composable
 private fun KnownKeyDialog(
@@ -803,13 +759,21 @@ private fun GdmWriteDialog(
                 Text("使用 GDM 魔术卡专用唤醒方式写入，无需密钥。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline)
+                // 写块 0（卡号块）时校验 BCC，写错会让卡片无法通过防冲突
+                val bccFix = if (blk == "0" && data.length == 32) fixBccHex(data) else null
+                if (blk == "0" && bccFix != null) {
+                    Text("块 0 卡号 BCC 校验不符，写入时将自动修正为正确值",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
+                }
                 CurrentCardTarget(targetUid)
             }
         },
         confirmButton = {
+            val bccFix = if (blk == "0" && data.length == 32) fixBccHex(data) else null
             TextButton(
-                onClick = { onConfirm(blk.toInt(), data) },
-                enabled = blk.toIntOrNull() != null && data.length == 32,
+                onClick = { onConfirm(blk.toInt(), bccFix ?: data) },
+                enabled = blk.toIntOrNull() != null && blk.toInt() <= 63 && data.length == 32,
             ) { Text("写入") }
         },
         dismissButton = {
@@ -883,17 +847,6 @@ private fun UidInputDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }
         },
-    )
-}
-
-@Composable
-private fun CurrentCardTarget(uid: String?) {
-    Text(
-        uid?.let { "最近识别的目标卡：UID $it。操作前请确认天线上仍是这张卡。" }
-            ?: "尚未识别目标卡。请先确认目标卡已放在天线上；操作前建议先识卡。",
-        style = MaterialTheme.typography.bodySmall,
-        color = if (uid == null) MaterialTheme.colorScheme.error
-        else MaterialTheme.colorScheme.outline,
     )
 }
 

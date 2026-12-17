@@ -41,5 +41,16 @@
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/device_filter" />
         </activity>
+
+        <!-- 数据编辑页「分享数据」通过 FileProvider 共享 filesDir 里的 dump -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.proxpocket.app.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

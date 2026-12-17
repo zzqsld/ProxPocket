@@ -42,3 +42,7 @@ IMG*.jpg
 # 本机编译工具链与构建工具二进制
 tools/arm-gnu-toolchain-*/
 tools/fpga_compress
+
+# 本地发布产物与参考 APK（二进制不进仓库，走 Release）
+publish/
+references/

@@ -148,6 +148,13 @@ src/ProxPocket.App/            net10.0-windows, UseWPF，AssemblyName=ProxPocket
   `WriteWholeCard` 勾选「写入 0 扇区」时不符弹窗、默认修复 BCC（只改块 0 第 5 字节）再写；
   `hf mf csetuid`（改卡号）由客户端自己算 BCC，不走这道检查。
 
+## 非 PM3 读卡器（PN532 / ACR122）
+
+PN532 后端（驱动、原生会话、专属页面、并行自动扫描）已于 2026-12-11 从本仓库移除：
+它已经独立成单独的项目 `D:\NfcPocket`（Windows WPF，后续做 Android），本仓库保持纯 Proxmark3 客户端。
+**不要在本仓库重新加入 PN532/ACR122 等原生读卡器后端**；移除前的未提交代码留档在
+`D:\NfcPocket\reference\proxpocket-pn532\` 仅供参考（Pn532ViewModel/Pn532View/NfcReaderService/Pn532Driver）。
+
 ## 引用参考
 
 - 参照的付费客户端界面截图：本目录 `屏幕截图 *.png`（只参考布局与功能覆盖，不复制其代码/授权逻辑）。

@@ -148,9 +148,9 @@ fun ProxPocketApp(vm: Pm3ViewModel) {
                     LaunchedEffect(Unit) { nav.popBackStack() }
                 } else {
                     DumpViewScreen(
+                        vm = vm,
                         dump = dump,
                         onBack = { nav.popBackStack() },
-                        onSave = vm::saveDumpEdits,
                     )
                 }
             }

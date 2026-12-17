@@ -134,6 +134,36 @@ class Pm3ViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /** 新建空白 M1 dump（数据块全 0、尾块出厂默认密钥 FFFFFFFFFFFF/FF078069），创建后直接在编辑器打开 */
+    fun createBlankDump(fourK: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val sectorCount = if (fourK) 40 else 16
+            val trailerBytes = ("FFFFFFFFFFFF" + "FF078069" + "FFFFFFFFFFFF")
+                .chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            val blocks = (0 until sectorCount).flatMap { sector ->
+                val blocksInSector = if (sector < 32) 4 else 16
+                (0 until blocksInSector).map { index ->
+                    val data = if (index == blocksInSector - 1) trailerBytes.copyOf() else ByteArray(16)
+                    MfcDump.Block(sector, index, data)
+                }
+            }
+            val name = "hf-mf-blank-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+                .format(java.util.Date()) + "-dump.bin"
+            val file = File(getApplication<Application>().filesDir, name)
+            runCatching { writeAtomically(file, MfcDump.encode(blocks, false)) }
+                .onSuccess {
+                    refreshDumpFiles()
+                    selectedDump.value = com.proxpocket.app.pm3.DumpFile(
+                        file,
+                        com.proxpocket.app.pm3.DumpFile.Kind.MFC_DUMP,
+                        null,
+                    )
+                    _notice.value = "已新建空白数据：$name"
+                }
+                .onFailure { _notice.value = "新建数据失败：${it.message}" }
+        }
+    }
+
     /** 最近一次解析出的嗅探轨迹帧（可视化页展示），空列表=未解析 */
     private val _traceFrames = MutableStateFlow<List<com.proxpocket.app.pm3.TraceParser.Frame>>(emptyList())
     val traceFrames: StateFlow<List<com.proxpocket.app.pm3.TraceParser.Frame>> = _traceFrames.asStateFlow()
